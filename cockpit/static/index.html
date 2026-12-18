@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RUA AI Robotic Cockpit</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body data-view="__VIEW_MODE__">
+  <!-- ===================== PURE 1280x720 AI COCKPIT VIEWPORT ===================== -->
+  <div id="app-shell">
+    <main id="ai-viewport" aria-label="AI Cockpit 1280x720">
+      <header class="top-bar">
+        <div class="brand-group">
+          <span class="brand-dot"></span>
+          <span class="brand-title">RUA AI COCKPIT</span>
+          <span class="divider">|</span>
+          <span id="hud-task-name" class="task-pill">WATER_CARRY</span>
+        </div>
+        <div class="status-group">
+          <span id="hud-status-badge" class="badge badge-ready">READY</span>
+          <span class="hud-meta">STEP <strong id="hud-step-count">000</strong></span>
+          <span class="hud-meta">SCALE <strong id="hud-step-scale">MEDIUM</strong></span>
+          <span class="hud-meta">SPEED <strong id="hud-speed-mode">NORMAL</strong></span>
+          <span class="hud-meta">LEASE <strong id="hud-lease-id">#1</strong></span>
+        </div>
+        <div class="isolation-tag">PURE RGB + FK ONLY</div>
+      </header>
+
+      <div class="cockpit-grid">
+        <!-- LEFT COLUMN: DUAL REAL-ROBOT RGB CAMERAS -->
+        <section class="col-cameras">
+          <div class="panel cam-panel" id="panel-head-cam">
+            <div class="panel-hdr">
+              <span>HEAD CAMERA (RGB)</span>
+              <span class="panel-sub" id="head-cam-tag">FIXED WORKSPACE VIEW</span>
+            </div>
+            <div class="cam-frame-wrap" data-cam="head">
+              <img id="img-head" alt="Head RGB Camera" src="/v1/ai/camera/head.jpg" />
+              <div id="roi-box-head" class="roi-overlay hidden"></div>
+            </div>
+          </div>
+
+          <div class="panel cam-panel" id="panel-wrist-cam">
+            <div class="panel-hdr">
+              <span>WRIST CAMERA (EYE-IN-HAND RGB)</span>
+              <span class="panel-sub" id="wrist-cam-tag">WATCHPOINT SOURCE</span>
+            </div>
+            <div class="cam-frame-wrap" data-cam="wrist">
+              <img id="img-wrist" alt="Wrist RGB Camera" src="/v1/ai/camera/wrist.jpg" />
+              <div id="roi-box-wrist" class="roi-overlay hidden"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- MIDDLE COLUMN: WATCHPOINT ROI + REFERENCE ALERT + PROPRIOCEPTION -->
+        <section class="col-center">
+          <div class="panel roi-panel">
+            <div class="panel-hdr hdr-green">
+              <span>&#128269; WATCHPOINT ROI (PURE RGB)</span>
+              <span class="panel-sub" id="roi-meta-tag">WRIST 2.5x</span>
+            </div>
+            <div class="roi-img-wrap">
+              <img id="img-roi" alt="Watchpoint Pure RGB Zoom" src="/v1/ai/camera/roi.jpg" />
+            </div>
+          </div>
+
+          <div class="panel alert-panel">
+            <div class="panel-hdr hdr-amber">
+              <span>REFERENCE ALERT</span>
+              <span class="panel-sub" id="alert-card-id">COLD START (0 CARDS)</span>
+            </div>
+            <div class="alert-body">
+              <div class="alert-top-row">
+                <div class="precursor-thumb-wrap">
+                  <img id="img-precursor" alt="Normal vs Precursor RGB" class="hidden" />
+                  <div id="precursor-placeholder" class="precursor-placeholder">NORMAL | PRECURSOR</div>
+                </div>
+                <div class="alert-cues">
+                  <div class="cue-block">
+                    <span class="cue-lbl lbl-green">NORMAL</span>
+                    <p id="alert-normal-cue">No active ExperienceCard retrieved yet.</p>
+                  </div>
+                  <div class="cue-block">
+                    <span class="cue-lbl lbl-red">PRECURSOR</span>
+                    <p id="alert-precursor-cue">Observe HEAD &amp; WRIST pure RGB carefully.</p>
+                  </div>
+                </div>
+              </div>
+              <div id="alert-principle-box" class="principle-box">
+                Waiting for distilled qualitative visual-action principles.
+              </div>
+              <div id="active-hint-banner" class="hint-banner hidden">
+                <strong>M1 HINT:</strong> <span id="active-hint-text"></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel proprio-panel">
+            <div class="panel-hdr">
+              <span>PROPRIOCEPTION (FK / GRIPPER)</span>
+              <span class="panel-sub">REAL-ROBOT SENSORS ONLY</span>
+            </div>
+            <div class="proprio-body">
+              <div class="proprio-row">
+                <span class="p-lbl">EE XYZ (m)</span>
+                <span id="fk-xyz" class="mono">X +0.000  Y +0.000  Z +0.000</span>
+              </div>
+              <div class="proprio-row">
+                <span class="p-lbl">EE RPY (°)</span>
+                <span id="fk-rpy" class="mono">R +0.0  P +0.0  Y +0.0</span>
+              </div>
+              <div class="proprio-row">
+                <span class="p-lbl">GRIPPER</span>
+                <span id="gripper-width" class="mono">0.0 mm</span>
+                <div class="load-bar-track"><div id="gripper-load-fill" class="load-bar-fill"></div></div>
+                <span id="gripper-load-pct" class="mono">0%</span>
+              </div>
+              <div class="proprio-row receipt-row">
+                <span class="p-lbl">RECEIPT</span>
+                <span id="last-receipt" class="mono cyan-text">READY</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- RIGHT COLUMN: AI-FRIENDLY HIGH-CONTRAST ACTION PAD -->
+        <section class="col-controls">
+          <div class="panel pad-panel">
+            <div class="panel-hdr">
+              <span>AI ACTION PAD</span>
+              <span class="panel-sub">CLICK / HOTKEY / JSON</span>
+            </div>
+            <div class="pad-body">
+              <div class="pad-sec-lbl">TRANSLATE (BASE FRAME)</div>
+              <div class="btn-grid-3">
+                <button class="act-btn" data-act="move" data-axis="x" data-dir="1"><span>+X Fwd</span><kbd>W</kbd></button>
+                <button class="act-btn" data-act="move" data-axis="x" data-dir="-1"><span>-X Back</span><kbd>S</kbd></button>
+                <button class="act-btn" data-act="move" data-axis="z" data-dir="1"><span>+Z Up</span><kbd>Q</kbd></button>
+                <button class="act-btn" data-act="move" data-axis="y" data-dir="1"><span>+Y Left</span><kbd>A</kbd></button>
+                <button class="act-btn" data-act="move" data-axis="y" data-dir="-1"><span>-Y Right</span><kbd>D</kbd></button>
+                <button class="act-btn" data-act="move" data-axis="z" data-dir="-1"><span>-Z Down</span><kbd>E</kbd></button>
+              </div>
+
+              <div class="pad-sec-lbl">WRIST ROTATE (HOLD SHIFT)</div>
+              <div class="btn-grid-3">
+                <button class="act-btn btn-purple" data-act="rot" data-axis="pitch" data-dir="1"><span>Pitch +</span><kbd>Shift+W</kbd></button>
+                <button class="act-btn btn-purple" data-act="rot" data-axis="roll" data-dir="1"><span>Roll +</span><kbd>Shift+A</kbd></button>
+                <button class="act-btn btn-purple" data-act="rot" data-axis="yaw" data-dir="1"><span>Yaw +</span><kbd>Shift+Q</kbd></button>
+                <button class="act-btn btn-purple" data-act="rot" data-axis="pitch" data-dir="-1"><span>Pitch -</span><kbd>Shift+S</kbd></button>
+                <button class="act-btn btn-purple" data-act="rot" data-axis="roll" data-dir="-1"><span>Roll -</span><kbd>Shift+D</kbd></button>
+                <button class="act-btn btn-purple" data-act="rot" data-axis="yaw" data-dir="-1"><span>Yaw -</span><kbd>Shift+E</kbd></button>
+              </div>
+
+              <div class="pad-sec-lbl">STEP SCALE &amp; SPEED</div>
+              <div class="btn-grid-3">
+                <button class="act-btn scale-btn" data-scale="coarse"><span>Coarse</span><kbd>1</kbd></button>
+                <button class="act-btn scale-btn" data-scale="medium"><span>Medium</span><kbd>2</kbd></button>
+                <button class="act-btn scale-btn" data-scale="fine"><span>Fine</span><kbd>3</kbd></button>
+              </div>
+              <div class="btn-grid-3 mt-4">
+                <button class="act-btn speed-btn" data-speed="normal"><span>Normal</span></button>
+                <button class="act-btn speed-btn" data-speed="slow"><span>Slow</span></button>
+                <button class="act-btn speed-btn" data-speed="ultra_slow"><span>Ultra-Slow</span></button>
+              </div>
+
+              <div class="pad-sec-lbl">GRIPPER &amp; FLOW</div>
+              <div class="btn-grid-3">
+                <button class="act-btn btn-cyan" data-gripper="open"><span>Open</span><kbd>O</kbd></button>
+                <button class="act-btn btn-amber" data-gripper="soft_close"><span>Soft-Close</span><kbd>G</kbd></button>
+                <button class="act-btn btn-green" data-gripper="firm_close"><span>Firm-Close</span><kbd>F</kbd></button>
+              </div>
+              <div class="btn-grid-3 mt-4">
+                <button class="act-btn btn-cyan" data-flow="wait_observe"><span>Wait/Obs</span><kbd>Space</kbd></button>
+                <button class="act-btn btn-green" data-flow="task_done"><span>Task Done</span><kbd>Enter</kbd></button>
+                <button class="act-btn btn-red" data-flow="cancel_stop"><span>Cancel</span><kbd>Esc</kbd></button>
+              </div>
+
+              <div class="pad-sec-lbl">L-C CLOSED-LOOP MACROS (<span id="macro-unlocked-count">0</span> UNLOCKED)</div>
+              <div id="macro-grid" class="btn-grid-2"></div>
+
+              <div class="pad-sec-lbl">DIRECT JSON COMMAND</div>
+              <div class="json-box-row">
+                <input id="direct-json-input" type="text" value='{"type":"wait_observe","duration_sec":0.3}' aria-label="Direct JSON Action" />
+                <button id="btn-send-json" class="act-btn btn-cyan btn-compact">Send</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- ===================== HUMAN MENTOR 5-LEVEL DRAWER (ONLY ON /mentor) ===================== -->
+    <aside id="mentor-drawer" class="hidden" aria-label="Human Mentor 5-Level Console">
+      <div class="drawer-hdr">
+        <h2>HUMAN MENTOR CONSOLE (M0–M4)</h2>
+        <div class="drawer-links">
+          <a href="/ai" target="_blank">Pure /ai</a>
+          <a href="/eval" target="_blank">Researcher /eval</a>
+        </div>
+      </div>
+
+      <div class="mentor-card">
+        <h3>1. Intervention Level (M0–M4)</h3>
+        <div class="level-row">
+          <button class="lvl-btn" data-lvl="M0">M0 Observe</button>
+          <button class="lvl-btn" data-lvl="M1">M1 Hint</button>
+          <button class="lvl-btn" data-lvl="M2">M2 Takeover</button>
+          <button class="lvl-btn" data-lvl="M3">M3 Teleop</button>
+          <button class="lvl-btn lvl-danger" data-lvl="M4">M4 E-Stop</button>
+        </div>
+        <div class="mentor-status-line">Active Mode: <strong id="mentor-level-label">M0</strong> | Lease Owner: <strong id="mentor-owner-label">idle</strong></div>
+      </div>
+
+      <div class="mentor-card">
+        <h3>2. M1 Language Guidance &amp; Experience Capture</h3>
+        <textarea id="m1-hint-input" rows="2" placeholder="输入定性视觉-动作指导（严禁硬阈值，例如：端水时保持手腕水平切小步慢速，见液面爬壁先停顿回稳）"></textarea>
+        <div class="mentor-btn-row">
+          <button id="btn-m1-inject" class="m-btn m-amber">Inject M1 Hint</button>
+          <button id="btn-m1-compile" class="m-btn m-green">Inject &amp; Compile Card</button>
+        </div>
+      </div>
+
+      <div class="mentor-card">
+        <h3>3. M2 Takeover / M3 Continuous Teleop / M4 E-Stop</h3>
+        <div class="mentor-btn-row">
+          <button id="btn-m2-takeover" class="m-btn m-amber">M2 Takeover Cockpit</button>
+          <button id="btn-m3-teleop" class="m-btn m-cyan">M3 Keyboard Teleop</button>
+        </div>
+        <div class="mentor-btn-row mt-4">
+          <button id="btn-human-release" class="m-btn m-green">Release to AI</button>
+          <button id="btn-human-release-compile" class="m-btn m-green">Release + Compile Card</button>
+        </div>
+        <div class="mentor-btn-row mt-4">
+          <button id="btn-m4-estop" class="m-btn m-red">M4 E-STOP</button>
+          <button id="btn-m4-rollback" class="m-btn m-red">M4 E-STOP + Rollback</button>
+          <button id="btn-m4-clear" class="m-btn">Clear E-Stop</button>
+        </div>
+        <p class="mentor-tip">When M2 or M3 is active, clicking the cockpit pad or pressing W/S/A/D/Q/E drives the arm as Human Intervention (dual-written to D_demo + D_RL). Click HEAD/WRIST camera to move the pure-RGB Watchpoint ROI.</p>
+      </div>
+
+      <div class="mentor-card">
+        <h3>4. Task &amp; Watchpoint ROI Controls</h3>
+        <div class="mentor-form-row">
+          <select id="sel-task">
+            <option value="water_carry">water_carry</option>
+            <option value="lunchbox_grasp">lunchbox_grasp</option>
+          </select>
+          <input id="inp-variant" type="text" value="standard" placeholder="variant" />
+          <input id="inp-seed" type="number" value="0" style="width:64px" />
+          <button id="btn-reset-task" class="m-btn m-cyan">Reset</button>
+        </div>
+        <div class="mentor-btn-row mt-4">
+          <button class="m-btn wp-preset" data-cam="wrist" data-preset="wrist_rim_top">ROI: Cup Rim</button>
+          <button class="m-btn wp-preset" data-cam="wrist" data-preset="wrist_finger_contact">ROI: Fingers</button>
+          <button class="m-btn wp-preset" data-cam="head" data-preset="head_work_zone">ROI: Head</button>
+          <button id="btn-wp-clear" class="m-btn">Auto ROI</button>
+        </div>
+      </div>
+
+      <div class="mentor-card">
+        <h3>5. Experience DAG &amp; HIL-SERL Dual Buffer</h3>
+        <div id="mentor-hil-stats" class="mono small-box">D_demo: 0 | D_RL: 0</div>
+        <div id="mentor-dag-tree" class="scroll-list"></div>
+      </div>
+
+      <div class="mentor-card">
+        <h3>6. Intervention History</h3>
+        <div id="mentor-int-log" class="scroll-list"></div>
+      </div>
+    </aside>
+
+    <!-- ===================== RESEARCHER-ONLY /eval VIEW (NEVER SHOWN ON /ai) ===================== -->
+    <section id="eval-dashboard" class="hidden" aria-label="Researcher Only Eval Dashboard">
+      <div class="eval-warning-banner">
+        RESEARCHER-ONLY POST-HOC EVALUATION CHANNEL (/eval) — STRICTLY ISOLATED FROM AI COCKPIT (/ai &amp; /v1/ai/*)
+      </div>
+      <div class="eval-grid">
+        <div class="eval-card">
+          <h3>Hidden Ground-Truth Simulator Telemetry</h3>
+          <pre id="eval-hidden-json" class="mono">Loading...</pre>
+        </div>
+        <div class="eval-card">
+          <h3>HIL-SERL Dual Buffer Stats (D_demo vs D_RL)</h3>
+          <pre id="eval-hil-json" class="mono">Loading...</pre>
+        </div>
+        <div class="eval-card">
+          <h3>Experience Card DAG &amp; Self-Healing Stats</h3>
+          <pre id="eval-dag-json" class="mono">Loading...</pre>
+        </div>
+        <div class="eval-card">
+          <h3>Recent Interaction &amp; Lease Audit Log</h3>
+          <pre id="eval-log-json" class="mono">Loading...</pre>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

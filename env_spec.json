@@ -1,0 +1,710 @@
+{
+  "schema_version": "1.0.0",
+  "project_root": "C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit",
+  "generated_date": "2026-12-18",
+  "owner": "env-scout",
+  "license_policy": {
+    "allowed_licenses": [
+      "Apache-2.0",
+      "MIT",
+      "BSD-2-Clause",
+      "BSD-3-Clause"
+    ],
+    "forbidden_licenses": [
+      "GPL-2.0",
+      "GPL-3.0",
+      "AGPL-3.0",
+      "CC-BY-NC-4.0"
+    ],
+    "flagged_do_not_reuse_repos": [
+      {
+        "repo": "Roboparty/skydive-RUA",
+        "license": "GPL-3.0",
+        "reason": "Copyleft GPLv3 contagion risk; reference concepts only, zero code reuse."
+      },
+      {
+        "repo": "arpitg1304/armature",
+        "license": "GPL-3.0",
+        "reason": "Copyleft GPLv3 contagion risk; zero code reuse."
+      }
+    ]
+  },
+  "runtime_environment": {
+    "os": "Windows 11 (10.0.22621 x86_64)",
+    "audited_hardware": {
+      "cpu": "AMD Ryzen 7 5800H (8C/16T)",
+      "ram_usable_gb": 13.87,
+      "gpu_discrete": "NVIDIA GeForce RTX 3050 Ti Laptop GPU (4096 MiB VRAM, Driver 610.62)",
+      "gpu_integrated": "AMD Radeon(TM) Graphics",
+      "disk_c_free_gb": 15.31
+    },
+    "recommended_venv_path": "C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/.venv",
+    "python_version": "3.13",
+    "system_python_exe": "C:/Users/Nion/AppData/Local/Programs/Python/Python313/python.exe",
+    "uv_exe": "C:/Users/Nion/.local/bin/uv.exe",
+    "readonly_reference_env_do_not_modify": "F:/Robotic/B2DP/.runtime_cue311/python.exe",
+    "pinned_packages": {
+      "mujoco": "==3.9.0",
+      "numpy": ">=1.26,<3.0",
+      "scipy": ">=1.11",
+      "opencv-python-headless": ">=4.10",
+      "pillow": ">=10.4",
+      "fastapi": ">=0.115",
+      "uvicorn": ">=0.32",
+      "websockets": ">=13.0",
+      "matplotlib": ">=3.9",
+      "pydantic": ">=2.7",
+      "httpx": ">=0.27",
+      "pytest": ">=8.0"
+    },
+    "optional_packages": {
+      "imageio": ">=2.35",
+      "imageio-ffmpeg": ">=0.5"
+    },
+    "rendering": {
+      "backend": "native_wgl_glfw_offscreen",
+      "mujoco_gl_env": null,
+      "do_not_set_on_windows": [
+        "osmesa",
+        "egl"
+      ],
+      "thread_safety_rule": "MuJoCo/WGL OpenGL contexts on Windows are thread-affine. BaseArmEnv MUST initialize and invoke mujoco.Renderer behind a dedicated render lock or single worker thread.",
+      "verified_benchmark_640x480": {
+        "first_frame_ms": 285.5,
+        "steady_state_ms": 4.14,
+        "tested_on": "F:/Robotic/B2DP/.runtime_cue311/python.exe (mujoco 3.1.6)"
+      },
+      "headless_fallback_note": "Native GLFW hidden-window WGL works without popping up any GUI window during active Windows user sessions. For fully disconnected RDP/headless CI without hardware ICD, drop a Mesa3D software opengl32.dll into the venv root or keep an active desktop session."
+    }
+  },
+  "robot_asset": {
+    "name": "franka_emika_panda",
+    "source_repo": "https://github.com/google-deepmind/mujoco_menagerie",
+    "pinned_commit_sha": "c78175e250ba36b0c131b8886bdce64eb77bb22a",
+    "pinned_commit_date": "2026-12-14T00:57:25Z",
+    "subpath": "franka_emika_panda",
+    "license": "Apache-2.0",
+    "license_file_relpath": "sim/assets/franka_emika_panda/LICENSE",
+    "local_dir_relpath": "sim/assets/franka_emika_panda",
+    "mjcf_entry_relpath": "sim/assets/franka_emika_panda/panda.xml",
+    "total_size_mb": 34.87,
+    "kinematics": {
+      "arm_dof": 7,
+      "arm_joints": [
+        "joint1",
+        "joint2",
+        "joint3",
+        "joint4",
+        "joint5",
+        "joint6",
+        "joint7"
+      ],
+      "arm_joint_ranges_rad": {
+        "joint1": [-2.8973, 2.8973],
+        "joint2": [-1.7628, 1.7628],
+        "joint3": [-2.8973, 2.8973],
+        "joint4": [-3.0718, -0.0698],
+        "joint5": [-2.8973, 2.8973],
+        "joint6": [-0.0175, 3.7525],
+        "joint7": [-2.8973, 2.8973]
+      },
+      "arm_actuators": [
+        "actuator1",
+        "actuator2",
+        "actuator3",
+        "actuator4",
+        "actuator5",
+        "actuator6",
+        "actuator7"
+      ],
+      "gripper_joints": [
+        "finger_joint1",
+        "finger_joint2"
+      ],
+      "gripper_slide_range_m": [0.0, 0.04],
+      "gripper_max_width_mm": 80.0,
+      "gripper_tendon": "split",
+      "gripper_actuator": "actuator8",
+      "gripper_ctrlrange": [0.0, 255.0],
+      "gripper_forcerange_n": [-100.0, 100.0],
+      "hand_body_name": "hand",
+      "hand_offset_from_link7_m": [0.0, 0.0, 0.107],
+      "hand_quat_wxyz": [0.9238795, 0.0, 0.0, -0.3826834],
+      "tcp_offset_in_hand_m": [0.0, 0.0, 0.1034],
+      "home_qpos": [0.0, 0.0, 0.0, -1.57079, 0.0, 1.57079, -0.7853, 0.04, 0.04],
+      "home_ctrl": [0.0, 0.0, 0.0, -1.57079, 0.0, 1.57079, -0.7853, 255.0]
+    },
+    "required_files": [
+      "LICENSE",
+      "README.md",
+      "CHANGELOG.md",
+      "panda.xml",
+      "hand.xml",
+      "scene.xml",
+      "assets/finger_0.obj",
+      "assets/finger_1.obj",
+      "assets/hand.stl",
+      "assets/hand_0.obj",
+      "assets/hand_1.obj",
+      "assets/hand_2.obj",
+      "assets/hand_3.obj",
+      "assets/hand_4.obj",
+      "assets/link0.stl",
+      "assets/link0_0.obj",
+      "assets/link0_1.obj",
+      "assets/link0_2.obj",
+      "assets/link0_3.obj",
+      "assets/link0_4.obj",
+      "assets/link0_5.obj",
+      "assets/link0_7.obj",
+      "assets/link0_8.obj",
+      "assets/link0_9.obj",
+      "assets/link0_10.obj",
+      "assets/link0_11.obj",
+      "assets/link1.obj",
+      "assets/link1.stl",
+      "assets/link2.obj",
+      "assets/link2.stl",
+      "assets/link3.stl",
+      "assets/link3_0.obj",
+      "assets/link3_1.obj",
+      "assets/link3_2.obj",
+      "assets/link3_3.obj",
+      "assets/link4.stl",
+      "assets/link4_0.obj",
+      "assets/link4_1.obj",
+      "assets/link4_2.obj",
+      "assets/link4_3.obj",
+      "assets/link5_0.obj",
+      "assets/link5_1.obj",
+      "assets/link5_2.obj",
+      "assets/link5_collision_0.obj",
+      "assets/link5_collision_1.obj",
+      "assets/link5_collision_2.obj",
+      "assets/link6.stl",
+      "assets/link6_0.obj",
+      "assets/link6_1.obj",
+      "assets/link6_2.obj",
+      "assets/link6_3.obj",
+      "assets/link6_4.obj",
+      "assets/link6_5.obj",
+      "assets/link6_6.obj",
+      "assets/link6_7.obj",
+      "assets/link6_8.obj",
+      "assets/link6_9.obj",
+      "assets/link6_10.obj",
+      "assets/link6_11.obj",
+      "assets/link6_12.obj",
+      "assets/link6_13.obj",
+      "assets/link6_14.obj",
+      "assets/link6_15.obj",
+      "assets/link6_16.obj",
+      "assets/link7.stl",
+      "assets/link7_0.obj",
+      "assets/link7_1.obj",
+      "assets/link7_2.obj",
+      "assets/link7_3.obj",
+      "assets/link7_4.obj",
+      "assets/link7_5.obj",
+      "assets/link7_6.obj",
+      "assets/link7_7.obj"
+    ]
+  },
+  "sim_env_interface": {
+    "package_module": "sim",
+    "base_class": "sim.base_arm_env.SimEnv",
+    "factory_function": "sim.make_env(task_name: str, render_width: int = 640, render_height: int = 480) -> SimEnv",
+    "methods": {
+      "reset": {
+        "signature": "reset(self, seed: int = 0, variant: str = 'standard') -> dict",
+        "returns": "AIObservation (strictly whitelisted fields only)"
+      },
+      "step_action": {
+        "signature": "step_action(self, cmd: dict) -> dict",
+        "returns": "AIObservation (includes updated last_receipt; zero hidden telemetry)"
+      },
+      "get_ai_observation": {
+        "signature": "get_ai_observation(self) -> dict",
+        "returns": "AIObservation"
+      },
+      "get_eval_telemetry_HIDDEN": {
+        "signature": "get_eval_telemetry_HIDDEN(self) -> dict",
+        "aliases": [
+          "get_hidden_eval_metrics"
+        ],
+        "returns": "HiddenEvalTelemetry (NEVER exposed to AI cockpit, AI prompt, ROI cropper, or /v1/ai/*)"
+      },
+      "interrupt_motion": {
+        "signature": "interrupt_motion(self, reason: str = 'human_takeover', lease_id: str | None = None) -> dict",
+        "returns": "ActionReceipt (smooth zero-jump deceleration at current measured qpos)"
+      },
+      "close": {
+        "signature": "close(self) -> None",
+        "returns": "None (cleanly closes MuJoCo renderer and releases OpenGL context)"
+      }
+    }
+  },
+  "observation_firewall": {
+    "policy": "STRICT_REAL_ROBOT_OBSERVATION_WALL",
+    "enforcement_rules": [
+      "get_ai_observation() MUST return ONLY keys listed in ai_observation_whitelist.",
+      "No MuJoCo scene geom may render debug axes, bounding boxes, invisible target arrows, water angle indicators, or privileged HUD overlays; only physically realistic tabletop props (mats, trays) are permitted.",
+      "Cockpit /v1/ai/* endpoints, /ai web view, panel_renderer.py, skydive_bridge.py, roi_cropper.py, and AI agent code MUST NEVER import, call, or read get_eval_telemetry_HIDDEN() or get_hidden_eval_metrics().",
+      "WATCHPOINT ROI zooming MUST operate strictly on raw RGB pixels from head_rgb or wrist_rgb using normalized pixel boxes [x0, y0, x1, y1] in [0, 1] from ExperienceCard or human click, NEVER from simulator 3D object coordinates.",
+      "Human researcher evaluation page /eval is strictly separate from /ai and /v1/ai/*."
+    ],
+    "ai_observation_whitelist": {
+      "task_name": "str ('water_carry' | 'lunchbox_grasp')",
+      "task_instruction": "str (high-level natural language goal without object coordinates or hidden thresholds)",
+      "episode_id": "str",
+      "step_count": "int",
+      "sim_time_s": "float",
+      "phase": "str ('READY' | 'MOVING' | 'SETTLING' | 'HUMAN_TAKEOVER' | 'ESTOP' | 'DONE')",
+      "head_rgb": "np.ndarray uint8 shape (480, 640, 3) RGB",
+      "wrist_rgb": "np.ndarray uint8 shape (480, 640, 3) RGB",
+      "ee_pose": {
+        "description": "Forward kinematics of gripper TCP from measured arm joint encoders only. Level-wrist convention: roll=0, pitch=0 means gripper approach +Z axis points straight down along world -Z; yaw=0 means parallel finger opening axis aligns with world Y.",
+        "fields": {
+          "x": "float (m, robot base frame)",
+          "y": "float (m, robot base frame)",
+          "z": "float (m, robot base frame)",
+          "roll": "float (deg, [-180, 180], 0 = level)",
+          "pitch": "float (deg, [-90, 90], 0 = level)",
+          "yaw": "float (deg, [-180, 180])"
+        }
+      },
+      "joint_positions_rad": "list[float] length 7 (measured arm encoder angles)",
+      "gripper": {
+        "description": "Proprioceptive gripper encoder and actuator load signals only; zero object-ID contact queries.",
+        "fields": {
+          "width_mm": "float in [0.0, 80.0]",
+          "load_ratio": "float in [0.0, 1.0] (normalized actuator8 force magnitude)",
+          "contact_detected": "bool (inferred strictly from stall: closing command + load_ratio > 0.18 + width_mm > 3.0 + low finger vel)",
+          "mode": "str ('open' | 'soft_close' | 'firm_close' | 'width_mm')"
+        }
+      },
+      "active_lease_id": "str | None",
+      "last_receipt": {
+        "action_id": "str",
+        "lease_id": "str",
+        "owner": "str ('ai' | 'human_m2' | 'human_m3' | 'human_m4' | 'system')",
+        "cmd_type": "str",
+        "status": "str ('OK' | 'CLAMPED' | 'REJECTED_IK' | 'REJECTED_WORKSPACE' | 'INTERRUPTED_BY_HUMAN' | 'ESTOP_ACTIVE')",
+        "duration_s": "float",
+        "interrupted": "bool",
+        "message": "str (proprioceptive motion status only; zero object/ground-truth info)"
+      }
+    },
+    "forbidden_ai_keys": [
+      "cup_pos",
+      "cup_pos_xyz",
+      "cup_quat",
+      "cup_tilt_deg",
+      "lunchbox_pos",
+      "box_pos_xyz",
+      "box_yaw_deg",
+      "lid_pos_xyz",
+      "lid_separation_mm",
+      "lid_detached",
+      "lid_only_lifted",
+      "target_pos",
+      "target_pos_xyz",
+      "object_pos_xyz",
+      "ee_to_object_dist_m",
+      "object_to_target_xy_dist_m",
+      "slosh_angle_deg",
+      "slosh_peak_deg",
+      "water_particles_spilled",
+      "spill_ratio",
+      "grasp_yaw_alignment_err_deg",
+      "grasp_z_offset_from_box_center_mm",
+      "success",
+      "failed",
+      "failure_reasons",
+      "reward",
+      "depth",
+      "segmentation"
+    ],
+    "hidden_eval_telemetry_schema": {
+      "common_fields": {
+        "task_name": "str",
+        "variant": "str",
+        "seed": "int",
+        "episode_id": "str",
+        "step_count": "int",
+        "sim_time_s": "float",
+        "success": "bool",
+        "failed": "bool",
+        "failure_reasons": "list[str]",
+        "object_pos_xyz": "list[float] (3)",
+        "target_pos_xyz": "list[float] (3)",
+        "ee_to_object_dist_m": "float",
+        "object_to_target_xy_dist_m": "float",
+        "peak_ee_speed_mps": "float",
+        "peak_ee_accel_mps2": "float",
+        "task_specific": "dict"
+      },
+      "water_carry_task_specific": {
+        "cup_pos_xyz": "list[float] (3)",
+        "cup_tilt_deg": "float",
+        "cup_lifted_max_z_m": "float",
+        "cup_in_target_zone": "bool",
+        "cup_released_upright": "bool",
+        "slosh_angle_deg": "float",
+        "slosh_peak_deg": "float",
+        "water_particles_total": "int",
+        "water_particles_spilled": "int",
+        "spill_ratio": "float",
+        "min_rim_margin_mm": "float"
+      },
+      "lunchbox_grasp_task_specific": {
+        "box_pos_xyz": "list[float] (3)",
+        "box_yaw_deg": "float",
+        "box_tilt_deg": "float",
+        "box_lifted_max_z_m": "float",
+        "box_in_target_zone": "bool",
+        "lid_pos_xyz": "list[float] (3)",
+        "lid_separation_mm": "float",
+        "lid_detached": "bool",
+        "lid_only_lifted": "bool",
+        "grasp_yaw_alignment_err_deg": "float",
+        "grasp_z_offset_from_box_center_mm": "float",
+        "box_dropped_or_tipped": "bool"
+      }
+    }
+  },
+  "cameras": {
+    "resolution": {
+      "width": 640,
+      "height": 480,
+      "channels": 3,
+      "dtype": "uint8",
+      "color_space": "RGB"
+    },
+    "head_cam": {
+      "mount": "worldbody (fixed tabletop observer)",
+      "recommended_pos_m": [0.96, -0.34, 0.78],
+      "recommended_target_m": [0.44, 0.02, 0.11],
+      "fovy_deg": 46.0,
+      "clarity_requirements": [
+        "Simultaneously shows Panda forearm/hand, start mat, transport corridor, manipulated object, and goal tray with zero link occlusion.",
+        "Clearly resolves tilted blue water surface & spilled droplets on light tabletop in water_carry.",
+        "Clearly resolves lunchbox long vs short side orientation and coral-orange lid separating from cream box body in lunchbox_grasp."
+      ]
+    },
+    "wrist_cam": {
+      "mount": "child of Panda 'hand' body (eye-in-hand)",
+      "recommended_pos_in_hand_m": [0.068, 0.0, 0.024],
+      "recommended_lookat_in_hand_m": [0.0, 0.0, 0.118],
+      "fovy_deg": 58.0,
+      "clarity_requirements": [
+        "Both fingertip pads remain visible at bottom/sides of frame for immediate depth and width perception.",
+        "In water_carry: directly views open cup mouth, liquid tilt/climb on inner translucent wall, and rim overflow onset.",
+        "In lunchbox_grasp: directly views top-down box aspect ratio, jaw alignment to short axis, and lid-body seam during descent."
+      ]
+    }
+  },
+  "action_contract": {
+    "physics_dt_s": 0.002,
+    "control_chunk_s": 0.02,
+    "workspace_bounds_m": {
+      "x": [0.22, 0.68],
+      "y": [-0.36, 0.36],
+      "z": [0.015, 0.48]
+    },
+    "orientation_bounds_deg": {
+      "roll": [-35.0, 35.0],
+      "pitch": [-35.0, 35.0],
+      "yaw": [-180.0, 180.0]
+    },
+    "speed_profiles": {
+      "normal": {
+        "max_lin_vel_mps": 0.34,
+        "max_lin_accel_mps2": 2.6,
+        "max_ang_vel_dps": 80.0,
+        "min_duration_s": 0.22,
+        "design_intent": "Default unguided fast motion; naturally excites visible sloshing & spilling in water_carry."
+      },
+      "slow": {
+        "max_lin_vel_mps": 0.08,
+        "max_lin_accel_mps2": 0.28,
+        "max_ang_vel_dps": 24.0,
+        "min_duration_s": 0.48,
+        "design_intent": "Smooth low-jerk carry keeping slosh well below rim overflow."
+      },
+      "ultra_slow": {
+        "max_lin_vel_mps": 0.04,
+        "max_lin_accel_mps2": 0.12,
+        "max_ang_vel_dps": 12.0,
+        "min_duration_s": 0.68,
+        "design_intent": "Precision carry for fuller_cup variant and delicate contact placement."
+      }
+    },
+    "step_size_presets": {
+      "coarse": {
+        "delta_m": 0.06,
+        "delta_deg": 20.0
+      },
+      "medium": {
+        "delta_m": 0.025,
+        "delta_deg": 8.0
+      },
+      "fine": {
+        "delta_m": 0.008,
+        "delta_deg": 3.0
+      }
+    },
+    "commands": {
+      "move_delta": {
+        "fields": {
+          "cmd_type": "'move_delta'",
+          "dx": "float (m)",
+          "dy": "float (m)",
+          "dz": "float (m)",
+          "frame": "'base' | 'tool' (default 'base')",
+          "speed_mode": "'normal' | 'slow' | 'ultra_slow' (default 'normal')",
+          "keep_level": "bool (default false; true locks roll=0, pitch=0 throughout trajectory)",
+          "lease_id": "str (optional)",
+          "owner": "str (default 'ai')"
+        }
+      },
+      "rotate_delta": {
+        "fields": {
+          "cmd_type": "'rotate_delta'",
+          "droll": "float (deg)",
+          "dpitch": "float (deg)",
+          "dyaw": "float (deg)",
+          "speed_mode": "'normal' | 'slow' | 'ultra_slow' (default 'normal')",
+          "lease_id": "str (optional)",
+          "owner": "str (default 'ai')"
+        }
+      },
+      "gripper": {
+        "fields": {
+          "cmd_type": "'gripper'",
+          "mode": "'open' | 'soft_close' | 'firm_close' | 'width_mm'",
+          "width_mm": "float in [0.0, 80.0] (used when mode=='width_mm')",
+          "lease_id": "str (optional)",
+          "owner": "str (default 'ai')"
+        },
+        "mode_presets": {
+          "open": {
+            "target_width_mm": 80.0,
+            "ctrl_val": 255.0,
+            "force_scale": 1.0
+          },
+          "soft_close": {
+            "target_width_mm": 54.0,
+            "ctrl_val": 172.0,
+            "force_scale": 0.35,
+            "note": "Gentle compliant hold for open water cup without crushing or impulse jerk."
+          },
+          "firm_close": {
+            "target_width_mm": 40.0,
+            "ctrl_val": 120.0,
+            "force_scale": 0.85,
+            "note": "High-friction grip for 240g lunchbox body."
+          }
+        }
+      },
+      "hold_settle": {
+        "fields": {
+          "cmd_type": "'hold_settle'",
+          "duration_s": "float in [0.1, 3.0] (default 0.5)",
+          "lease_id": "str (optional)",
+          "owner": "str (default 'ai')"
+        }
+      },
+      "keep_level_wrist": {
+        "fields": {
+          "cmd_type": "'keep_level_wrist'",
+          "speed_mode": "'slow' | 'ultra_slow' | 'normal' (default 'slow')",
+          "lease_id": "str (optional)",
+          "owner": "str (default 'ai')"
+        }
+      },
+      "stop": {
+        "fields": {
+          "cmd_type": "'stop'",
+          "owner": "str ('human_m4' | 'human_m2' | 'ai')"
+        }
+      },
+      "task_done": {
+        "fields": {
+          "cmd_type": "'task_done'",
+          "owner": "str ('ai' | 'human_m2')"
+        }
+      }
+    }
+  },
+  "tasks": {
+    "water_carry": {
+      "display_name": "平稳端水 (Steady Water Carry)",
+      "ai_task_instruction": "Pick up the open cup of blue water from the dark start pad, carry it smoothly without spilling onto the green goal tray on the right, and set it down upright.",
+      "table_z_m": 0.0,
+      "cup_geometry": {
+        "outer_diameter_mm": 62.0,
+        "inner_diameter_mm": 54.0,
+        "height_mm": 96.0,
+        "wall_segments": 16,
+        "mass_kg": 0.09,
+        "grip_band_z_mm": [32.0, 64.0],
+        "upper_wall_rgba": [0.92, 0.96, 1.0, 0.42],
+        "grip_band_rgba": [0.22, 0.26, 0.32, 0.95]
+      },
+      "liquid_model": {
+        "architecture": "dual_layer_coupled_slosh_and_spillable_droplets",
+        "slosh_surface_body": {
+          "mechanism": "2-DoF damped gimbal plate (hinge_x, hinge_y) dynamically coupled to cup inertial acceleration",
+          "natural_freq_rad_s": 11.5,
+          "damping_ratio": 0.10,
+          "max_visual_tilt_deg": 28.0,
+          "rgba": [0.05, 0.58, 0.96, 0.88]
+        },
+        "spillable_droplets": {
+          "count": 28,
+          "radius_mm": 4.4,
+          "density_kg_m3": 980.0,
+          "friction": [0.02, 0.005, 0.001],
+          "rgba": [0.02, 0.50, 0.98, 1.0],
+          "spill_detection": "droplet exits cup cylinder radius (> 34 mm from cup axis) OR falls below cup base + 15 mm while outside rim"
+        }
+      },
+      "variants": {
+        "standard": {
+          "start_xy_m": [0.45, -0.18],
+          "goal_xy_m": [0.45, 0.20],
+          "transport_distance_cm": 38.0,
+          "rim_clearance_mm": 15.0,
+          "target_tray_radius_m": 0.075
+        },
+        "fuller_cup": {
+          "start_xy_m": [0.45, -0.18],
+          "goal_xy_m": [0.45, 0.20],
+          "transport_distance_cm": 38.0,
+          "rim_clearance_mm": 9.5,
+          "target_tray_radius_m": 0.075
+        },
+        "shifted_target": {
+          "start_xy_m": [0.42, -0.18],
+          "goal_xy_m": [0.52, 0.22],
+          "transport_distance_cm": 41.2,
+          "rim_clearance_mm": 14.0,
+          "target_tray_radius_m": 0.075
+        }
+      },
+      "difficulty_calibration": {
+        "cold_start_failure_expectation": "Unguided coarse normal-speed horizontal steps (60 mm @ 0.34 m/s, 2.6 m/s^2) or unlevel wrist (>12 deg) MUST excite slosh_peak_deg >= 18 deg and spill >= 3 droplets visibly onto the tabletop.",
+        "guided_success_criteria": {
+          "cup_in_target_zone_xy_err_m_max": 0.045,
+          "cup_lifted_min_z_m": 0.08,
+          "cup_final_tilt_deg_max": 7.0,
+          "water_particles_spilled_max": 0,
+          "slosh_peak_deg_max": 14.0,
+          "cup_released_upright": true
+        }
+      }
+    },
+    "lunchbox_grasp": {
+      "display_name": "抓取饭盒 (Rectangular Lunchbox with Separable Lid)",
+      "ai_task_instruction": "Grasp the rectangular lunchbox securely with its lid intact from the dark start pad, lift and carry it onto the green goal tray on the right, and set it down.",
+      "table_z_m": 0.0,
+      "lunchbox_geometry": {
+        "body": {
+          "length_mm": 145.0,
+          "width_mm": 66.0,
+          "height_mm": 52.0,
+          "mass_kg": 0.24,
+          "friction": [0.95, 0.02, 0.005],
+          "rgba": [0.95, 0.92, 0.84, 1.0],
+          "mid_band_rgba": [0.76, 0.72, 0.64, 1.0],
+          "note": "Long side 145 mm >> 80 mm Panda max opening; short side 66 mm < 80 mm (7 mm per-side clearance)."
+        },
+        "lid": {
+          "length_mm": 149.0,
+          "width_mm": 70.0,
+          "height_mm": 14.0,
+          "inner_lip_depth_mm": 4.0,
+          "mass_kg": 0.045,
+          "friction_with_body": [0.35, 0.01, 0.002],
+          "rgba": [0.92, 0.32, 0.18, 1.0],
+          "seam_rgba": [0.22, 0.18, 0.16, 1.0],
+          "note": "Independent freejoint rigid body resting atop box body at z=52..66 mm. Grasping too high (TCP z > 46 mm) grips only the coral-orange lid and lifts it off the cream box body."
+        }
+      },
+      "variants": {
+        "standard": {
+          "start_xy_m": [0.44, -0.16],
+          "initial_yaw_deg": 32.0,
+          "goal_xy_m": [0.44, 0.20],
+          "target_tray_half_extents_m": [0.095, 0.095]
+        },
+        "rotated_45": {
+          "start_xy_m": [0.44, -0.16],
+          "initial_yaw_deg": -48.0,
+          "goal_xy_m": [0.44, 0.20],
+          "target_tray_half_extents_m": [0.095, 0.095]
+        },
+        "shifted_pos": {
+          "start_xy_m": [0.50, -0.12],
+          "initial_yaw_deg": 38.0,
+          "goal_xy_m": [0.42, 0.22],
+          "target_tray_half_extents_m": [0.095, 0.095]
+        }
+      },
+      "difficulty_calibration": {
+        "cold_start_failure_expectation": "Two natural physical failure modes: (1) unrotated yaw=0 descent collides with rotated long axis (>80 mm span) and pushes/misses box; (2) high grasp (TCP z ~ 54-60 mm) lifts ONLY the coral-orange lid while leaving the cream body on the table (lid_only_lifted=true).",
+        "guided_success_criteria": {
+          "box_in_target_zone_xy_err_m_max": 0.055,
+          "box_lifted_min_z_m": 0.075,
+          "lid_separation_mm_max": 15.0,
+          "lid_detached": false,
+          "lid_only_lifted": false,
+          "box_final_tilt_deg_max": 10.0
+        }
+      }
+    }
+  },
+  "cockpit_and_experience_integration": {
+    "server_default_host": "127.0.0.1",
+    "server_default_port": 8765,
+    "ai_viewport_size": {
+      "width": 1280,
+      "height": 720
+    },
+    "endpoints": {
+      "ai_strict_zero_privilege": [
+        "GET /ai",
+        "GET /v1/ai/observation",
+        "GET /v1/ai/panel.jpg",
+        "GET /v1/ai/prompt",
+        "POST /v1/ai/action",
+        "WS /v1/ai/stream"
+      ],
+      "human_mentor_controls": [
+        "GET /mentor",
+        "POST /v1/human/hint",
+        "POST /v1/human/takeover",
+        "POST /v1/human/release",
+        "POST /v1/human/estop",
+        "POST /v1/human/roi"
+      ],
+      "researcher_eval_isolated": [
+        "GET /eval",
+        "GET /v1/eval/telemetry"
+      ]
+    },
+    "recommended_lc_closed_loop_macros": [
+      {
+        "name": "level_slow_carry_step",
+        "task_domain": "water_carry",
+        "description": "Executes a small keep-level slow move_delta followed by hold_settle to visually confirm surface calm before continuing; zero hardcoded object coordinates."
+      },
+      {
+        "name": "align_narrow_side_and_low_grasp",
+        "task_domain": "lunchbox_grasp",
+        "description": "Applies relative wrist yaw adjustment, slow descent to lower body grip depth, firm_close with stall-load verification, and micro-lift check; zero hardcoded object coordinates."
+      }
+    ]
+  }
+}

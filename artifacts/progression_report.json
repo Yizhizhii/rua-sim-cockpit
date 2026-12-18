@@ -1,0 +1,819 @@
+{
+  "firewall_mode": "STRICT_ZERO_PRIVILEGED_AI_CHANNEL",
+  "tasks": {
+    "water_carry": [
+      {
+        "label": "R1\nCold",
+        "variant": "standard",
+        "seed": 0,
+        "guided": false,
+        "human_interventions": 0,
+        "compiled_card_id": null,
+        "screenshot": "artifacts/cockpit_water_r1_fail.png",
+        "hidden_eval": {
+          "task_name": "water_carry",
+          "variant": "standard",
+          "seed": 0,
+          "episode_id": "water_carry-standard-s0-8b1a57",
+          "step_count": 15,
+          "sim_time_s": 7.1,
+          "success": false,
+          "failed": true,
+          "failure_reasons": [
+            "water_spilled:11/28",
+            "excessive_slosh:34.0deg"
+          ],
+          "object_pos_xyz": [
+            0.42508,
+            0.17537,
+            -0.0
+          ],
+          "target_pos_xyz": [
+            0.45,
+            0.2,
+            0.0
+          ],
+          "ee_to_object_dist_m": 0.08418,
+          "object_to_target_xy_dist_m": 0.03504,
+          "peak_ee_speed_mps": 0.3205,
+          "peak_ee_accel_mps2": 5.7283,
+          "task_specific": {
+            "cup_pos_xyz": [
+              0.42508,
+              0.17537,
+              -0.0
+            ],
+            "cup_tilt_deg": 0.0,
+            "cup_lifted_max_z_m": 0.1025,
+            "cup_in_target_zone": true,
+            "cup_released_upright": true,
+            "slosh_angle_deg": 5.4,
+            "slosh_peak_deg": 34.0,
+            "water_particles_total": 28,
+            "water_particles_spilled": 11,
+            "spill_ratio": 0.3929,
+            "min_rim_margin_mm": -3.21
+          }
+        },
+        "hil_stats": {
+          "d_demo_size": 0,
+          "d_rl_size": 15,
+          "autonomous_only_size": 15,
+          "human_ratio": 0.0,
+          "demo_path": "C:\\Users\\Nion\\.gemini\\antigravity\\scratch\\rua_sim_cockpit\\experience_data_demo\\hil_buffer\\d_demo.jsonl",
+          "rl_path": "C:\\Users\\Nion\\.gemini\\antigravity\\scratch\\rua_sim_cockpit\\experience_data_demo\\hil_buffer\\d_rl.jsonl"
+        }
+      },
+      {
+        "label": "R2\nHuman",
+        "variant": "standard",
+        "seed": 0,
+        "guided": false,
+        "human_interventions": 1,
+        "compiled_card_id": "exp_water_carry_166255a3",
+        "screenshot": "artifacts/cockpit_water_r2_complete.png",
+        "hidden_eval": {
+          "task_name": "water_carry",
+          "variant": "standard",
+          "seed": 0,
+          "episode_id": "water_carry-standard-s0-175533",
+          "step_count": 37,
+          "sim_time_s": 32.04,
+          "success": true,
+          "failed": false,
+          "failure_reasons": [],
+          "object_pos_xyz": [
+            0.4445,
+            0.19077,
+            -0.0
+          ],
+          "target_pos_xyz": [
+            0.45,
+            0.2,
+            0.0
+          ],
+          "ee_to_object_dist_m": 0.08254,
+          "object_to_target_xy_dist_m": 0.01074,
+          "peak_ee_speed_mps": 0.3205,
+          "peak_ee_accel_mps2": 4.0382,
+          "task_specific": {
+            "cup_pos_xyz": [
+              0.4445,
+              0.19077,
+              -0.0
+            ],
+            "cup_tilt_deg": 0.0,
+            "cup_lifted_max_z_m": 0.1036,
+            "cup_in_target_zone": true,
+            "cup_released_upright": true,
+            "slosh_angle_deg": 0.21,
+            "slosh_peak_deg": 11.8,
+            "water_particles_total": 28,
+            "water_particles_spilled": 0,
+            "spill_ratio": 0.0,
+            "min_rim_margin_mm": 9.36
+          }
+        },
+        "hil_stats": {
+          "d_demo_size": 32,
+          "d_rl_size": 51,
+          "autonomous_only_size": 19,
+          "human_ratio": 0.6275,
+          "demo_path": "C:\\Users\\Nion\\.gemini\\antigravity\\scratch\\rua_sim_cockpit\\experience_data_demo\\hil_buffer\\d_demo.jsonl",
+          "rl_path": "C:\\Users\\Nion\\.gemini\\antigravity\\scratch\\rua_sim_cockpit\\experience_data_demo\\hil_buffer\\d_rl.jsonl"
+        }
+      },
+      {
+        "label": "R3\nExp",
+        "variant": "standard",
+        "seed": 0,
+        "guided": true,
+        "human_interventions": 0,
+        "compiled_card_id": null,
+        "screenshot": "artifacts/cockpit_water_r3_success.png",
+        "hidden_eval": {
+          "task_name": "water_carry",
+          "variant": "standard",
+          "seed": 0,
+          "episode_id": "water_carry-standard-s0-b19315",
+          "step_count": 37,
+          "sim_time_s": 35.4,
+          "success": true,
+          "failed": false,
+          "failure_reasons": [],
+          "object_pos_xyz": [
+            0.44504,
+            0.19176,
+            -0.0
+          ],
+          "target_pos_xyz": [
+            0.45,
+            0.2,
+            0.0
+          ],
+          "ee_to_object_dist_m": 0.08326,
+          "object_to_target_xy_dist_m": 0.00962,
+          "peak_ee_speed_mps": 0.0811,
+          "peak_ee_accel_mps2": 2.3951,
+          "task_specific": {
+            "cup_pos_xyz": [
+              0.44504,
+              0.19176,
+              -0.0
+            ],
+            "cup_tilt_deg": 0.0,
+            "cup_lifted_max_z_m": 0.1086,
+            "cup_in_target_zone": true,
+            "cup_released_upright": true,
+            "slosh_angle_deg": 0.38,
+            "slosh_peak_deg": 3.72,
+            "water_particles_total": 28,
+            "water_particles_spilled": 0,
+            "spill_ratio": 0.0,
+            "min_rim_margin_mm": 13.25
+          }
+        },
+        "hil_stats": {
+          "d_demo_size": 32,
+          "d_rl_size": 88,
+          "autonomous_only_size": 56,
+          "human_ratio": 0.3636,
+          "demo_path": "C:\\Users\\Nion\\.gemini\\antigravity\\scratch\\rua_sim_cockpit\\experience_data_demo\\hil_buffer\\d_demo.jsonl",
+          "rl_path": "C:\\Users\\Nion\\.gemini\\antigravity\\scratch\\rua_sim_cockpit\\experience_data_demo\\hil_buffer\\d_rl.jsonl"
+        }
+      },
+      {
+        "label": "R4a\nFuller",
+        "variant": "fuller_cup",
+        "seed": 1,
+        "guided": true,
+        "human_interventions": 0,
+        "compiled_card_id": null,
+        "screenshot": "artifacts/cockpit_water_r4_fuller.png",
+        "hidden_eval": {
+          "task_name": "water_carry",
+          "variant": "fuller_cup",
+          "seed": 1,
+          "episode_id": "water_carry-fuller_cup-s1-f40e38",
+          "step_count": 37,
+          "sim_time_s": 35.3,
+          "success": true,
+          "failed": false,
+          "failure_reasons": [],
+          "object_pos_xyz": [
+            0.44641,
+            0.19206,
+            -0.0
+          ],
+          "target_pos_xyz": [
+            0.45,
+            0.2,
+            0.0
+          ],
+          "ee_to_object_dist_m": 0.08332,
+          "object_to_target_xy_dist_m": 0.00871,
+          "peak_ee_speed_mps": 0.0811,
+          "peak_ee_accel_mps2": 2.3843,
+          "task_specific": {
+            "cup_pos_xyz": [
+              0.44641,
+              0.19206,
+              -0.0
+            ],
+            "cup_tilt_deg": 0.0,
+            "cup_lifted_max_z_m": 0.1085,
+            "cup_in_target_zone": true,
+            "cup_released_upright": true,
+            "slosh_angle_deg": 0.39,
+            "slosh_peak_deg": 3.83,
+            "water_particles_total": 28,
+            "water_particles_spilled": 0,
+            "spill_ratio": 0.0,
+            "min_rim_margin_mm": 7.69
+          }
+        },
+        "hil_stats": {
+          "d_demo_size": 32,
+          "d_rl_size": 125,
+          "autonomous_only_size": 93,
+          "human_ratio": 0.256,
+          "demo_path": "C:\\Users\\Nion\\.gemini\\antigravity\\scratch\\rua_sim_cockpit\\experience_data_demo\\hil_buffer\\d_demo.jsonl",
+          "rl_path": "C:\\Users\\Nion\\.gemini\\antigravity\\scratch\\rua_sim_cockpit\\experience_data_demo\\hil_buffer\\d_rl.jsonl"
+        }
+      },
+      {
+        "label": "R4b\nShifted",
+        "variant": "shifted_target",
+        "seed": 2,
+        "guided": true,
+        "human_interventions": 0,
+        "compiled_card_id": null,
+        "screenshot": "artifacts/cockpit_water_r4_shifted.png",
+        "hidden_eval": {
+          "task_name": "water_carry",
+          "variant": "shifted_target",
+          "seed": 2,
+          "episode_id": "water_carry-shifted_target-s2-28d6d2",
+          "step_count": 39,
+          "sim_time_s": 37.32,
+          "success": true,
+          "failed": false,
+          "failure_reasons": [],
+          "object_pos_xyz": [
+            0.5039,
+            0.20931,
+            -0.0
+          ],
+          "target_pos_xyz": [
+            0.52,
+            0.22,
+            0.0
+          ],
+          "ee_to_object_dist_m": 0.08353,
+          "object_to_target_xy_dist_m": 0.01932,
+          "peak_ee_speed_mps": 0.0812,
+          "peak_ee_accel_mps2": 2.4389,
+          "task_specific": {
+            "cup_pos_xyz": [
+              0.5039,
+              0.20931,
+              -0.0
+            ],
+            "cup_tilt_deg": 0.0,
+            "cup_lifted_max_z_m": 0.1077,
+            "cup_in_target_zone": true,
+            "cup_released_upright": true,
+            "slosh_angle_deg": 0.26,
+            "slosh_peak_deg": 3.96,
+            "water_particles_total": 28,
+            "water_particles_spilled": 0,
+            "spill_ratio": 0.0,
+            "min_rim_margin_mm": 12.13
+          }
+        },
+        "hil_stats": {
+          "d_demo_size": 32,
+          "d_rl_size": 164,
+          "autonomous_only_size": 132,
+          "human_ratio": 0.1951,
+          "demo_path": "C:\\Users\\Nion\\.gemini\\antigravity\\scratch\\rua_sim_cockpit\\experience_data_demo\\hil_buffer\\d_demo.jsonl",
+          "rl_path": "C:\\Users\\Nion\\.gemini\\antigravity\\scratch\\rua_sim_cockpit\\experience_data_demo\\hil_buffer\\d_rl.jsonl"
+        }
+      }
+    ],
+    "lunchbox_grasp": [
+      {
+        "label": "R1\nCold",
+        "variant": "standard",
+        "seed": 0,
+        "guided": false,
+        "human_interventions": 0,
+        "compiled_card_id": null,
+        "screenshot": "artifacts/cockpit_lunchbox_r1_fail.png",
+        "hidden_eval": {
+          "task_name": "lunchbox_grasp",
+          "variant": "standard",
+          "seed": 0,
+          "episode_id": "lunchbox_grasp-standard-s0-650794",
+          "step_count": 18,
+          "sim_time_s": 10.088,
+          "success": false,
+          "failed": true,
+          "failure_reasons": [
+            "lid_only_lifted"
+          ],
+          "object_pos_xyz": [
+            0.44005,
+            -0.15997,
+            -0.0
+          ],
+          "target_pos_xyz": [
+            0.44,
+            0.2,
+            0.0
+          ],
+          "ee_to_object_dist_m": 0.40017,
+          "object_to_target_xy_dist_m": 0.35997,
+          "peak_ee_speed_mps": 0.3313,
+          "peak_ee_accel_mps2": 4.5918,
+          "task_specific": {
+            "box_pos_xyz": [
+              0.44005,
+              -0.15997,
+              -0.0
+            ],
+            "box_yaw_deg": 32.02,
+            "box_tilt_deg": 0.0,
+            "box_lifted_max_z_m": 0.0005,
+            "box_in_target_zone": false,
+            "lid_pos_xyz": [
+              0.40911,
+              0.22063,
+              0.004
+            ],
+            "lid_separation_mm": 384.86,
+            "lid_detached": true,
+            "lid_only_lifted": true,
+            "grasp_yaw_alignment_err_deg": 0.6,
+            "grasp_z_offset_from_box_center_mm": 95.52,
+            "box_dropped_or_tipped": false
+          }
+        },
+        "hil_stats": {
+          "d_demo_size": 32,
+          "d_rl_size": 182,
+          "autonomous_only_size": 150,
+          "human_ratio": 0.1758,
+          "demo_path": "C:\\Users\\Nion\\.gemini\\antigravity\\scratch\\rua_sim_cockpit\\experience_data_demo\\hil_buffer\\d_demo.jsonl",
+          "rl_path": "C:\\Users\\Nion\\.gemini\\antigravity\\scratch\\rua_sim_cockpit\\experience_data_demo\\hil_buffer\\d_rl.jsonl"
+        }
+      },
+      {
+        "label": "R2\nHuman",
+        "variant": "standard",
+        "seed": 0,
+        "guided": false,
+        "human_interventions": 1,
+        "compiled_card_id": "exp_lunchbox_grasp_df0cce49",
+        "screenshot": "artifacts/cockpit_lunchbox_r2_complete.png",
+        "hidden_eval": {
+          "task_name": "lunchbox_grasp",
+          "variant": "standard",
+          "seed": 0,
+          "episode_id": "lunchbox_grasp-standard-s0-12f808",
+          "step_count": 23,
+          "sim_time_s": 24.98,
+          "success": true,
+          "failed": false,
+          "failure_reasons": [],
+          "object_pos_xyz": [
+            0.42598,
+            0.18915,
+            -0.0
+          ],
+          "target_pos_xyz": [
+            0.44,
+            0.2,
+            0.0
+          ],
+          "ee_to_object_dist_m": 0.09548,
+          "object_to_target_xy_dist_m": 0.01773,
+          "peak_ee_speed_mps": 0.2277,
+          "peak_ee_accel_mps2": 4.4781,
+          "task_specific": {
+            "box_pos_xyz": [
+              0.42598,
+              0.18915,
+              -0.0
+            ],
+            "box_yaw_deg": 30.81,
+            "box_tilt_deg": 0.0,
+            "box_lifted_max_z_m": 0.1331,
+            "box_in_target_zone": true,
+            "lid_pos_xyz": [
+              0.42591,
+              0.18912,
+              0.05199
+            ],
+            "lid_separation_mm": 0.08,
+            "lid_detached": false,
+            "lid_only_lifted": false,
+            "grasp_yaw_alignment_err_deg": 8.45,
+            "grasp_z_offset_from_box_center_mm": 95.44,
+            "box_dropped_or_tipped": false
+          }
+        },
+        "hil_stats": {
+          "d_demo_size": 53,
+          "d_rl_size": 205,
+          "autonomous_only_size": 152,
+          "human_ratio": 0.2585,
+          "demo_path": "C:\\Users\\Nion\\.gemini\\antigravity\\scratch\\rua_sim_cockpit\\experience_data_demo\\hil_buffer\\d_demo.jsonl",
+          "rl_path": "C:\\Users\\Nion\\.gemini\\antigravity\\scratch\\rua_sim_cockpit\\experience_data_demo\\hil_buffer\\d_rl.jsonl"
+        }
+      },
+      {
+        "label": "R3\nExp",
+        "variant": "standard",
+        "seed": 0,
+        "guided": true,
+        "human_interventions": 0,
+        "compiled_card_id": null,
+        "screenshot": "artifacts/cockpit_lunchbox_r3_success.png",
+        "hidden_eval": {
+          "task_name": "lunchbox_grasp",
+          "variant": "standard",
+          "seed": 0,
+          "episode_id": "lunchbox_grasp-standard-s0-7bd557",
+          "step_count": 23,
+          "sim_time_s": 24.54,
+          "success": true,
+          "failed": false,
+          "failure_reasons": [],
+          "object_pos_xyz": [
+            0.43775,
+            0.19262,
+            -0.0
+          ],
+          "target_pos_xyz": [
+            0.44,
+            0.2,
+            0.0
+          ],
+          "ee_to_object_dist_m": 0.09545,
+          "object_to_target_xy_dist_m": 0.00771,
+          "peak_ee_speed_mps": 0.0816,
+          "peak_ee_accel_mps2": 0.9621,
+          "task_specific": {
+            "box_pos_xyz": [
+              0.43775,
+              0.19262,
+              -0.0
+            ],
+            "box_yaw_deg": 32.7,
+            "box_tilt_deg": 0.0,
+            "box_lifted_max_z_m": 0.1329,
+            "box_in_target_zone": true,
+            "lid_pos_xyz": [
+              0.43755,
+              0.19267,
+              0.05199
+            ],
+            "lid_separation_mm": 0.21,
+            "lid_detached": false,
+            "lid_only_lifted": false,
+            "grasp_yaw_alignment_err_deg": 0.0,
+            "grasp_z_offset_from_box_center_mm": 95.41,
+            "box_dropped_or_tipped": false
+          }
+        },
+        "hil_stats": {
+          "d_demo_size": 53,
+          "d_rl_size": 228,
+          "autonomous_only_size": 175,
+          "human_ratio": 0.2325,
+          "demo_path": "C:\\Users\\Nion\\.gemini\\antigravity\\scratch\\rua_sim_cockpit\\experience_data_demo\\hil_buffer\\d_demo.jsonl",
+          "rl_path": "C:\\Users\\Nion\\.gemini\\antigravity\\scratch\\rua_sim_cockpit\\experience_data_demo\\hil_buffer\\d_rl.jsonl"
+        }
+      },
+      {
+        "label": "R4a\nRot-48°",
+        "variant": "rotated_45",
+        "seed": 1,
+        "guided": true,
+        "human_interventions": 0,
+        "compiled_card_id": null,
+        "screenshot": "artifacts/cockpit_lunchbox_r4_rotated.png",
+        "hidden_eval": {
+          "task_name": "lunchbox_grasp",
+          "variant": "rotated_45",
+          "seed": 1,
+          "episode_id": "lunchbox_grasp-rotated_45-s1-15f5c3",
+          "step_count": 24,
+          "sim_time_s": 26.32,
+          "success": true,
+          "failed": false,
+          "failure_reasons": [],
+          "object_pos_xyz": [
+            0.4201,
+            0.23173,
+            -0.0
+          ],
+          "target_pos_xyz": [
+            0.44,
+            0.2,
+            0.0
+          ],
+          "ee_to_object_dist_m": 0.09511,
+          "object_to_target_xy_dist_m": 0.03745,
+          "peak_ee_speed_mps": 0.0821,
+          "peak_ee_accel_mps2": 0.8971,
+          "task_specific": {
+            "box_pos_xyz": [
+              0.4201,
+              0.23173,
+              -0.0
+            ],
+            "box_yaw_deg": -49.47,
+            "box_tilt_deg": 0.0,
+            "box_lifted_max_z_m": 0.1338,
+            "box_in_target_zone": true,
+            "lid_pos_xyz": [
+              0.42002,
+              0.23159,
+              0.05199
+            ],
+            "lid_separation_mm": 0.16,
+            "lid_detached": false,
+            "lid_only_lifted": false,
+            "grasp_yaw_alignment_err_deg": 1.77,
+            "grasp_z_offset_from_box_center_mm": 95.09,
+            "box_dropped_or_tipped": false
+          }
+        },
+        "hil_stats": {
+          "d_demo_size": 53,
+          "d_rl_size": 252,
+          "autonomous_only_size": 199,
+          "human_ratio": 0.2103,
+          "demo_path": "C:\\Users\\Nion\\.gemini\\antigravity\\scratch\\rua_sim_cockpit\\experience_data_demo\\hil_buffer\\d_demo.jsonl",
+          "rl_path": "C:\\Users\\Nion\\.gemini\\antigravity\\scratch\\rua_sim_cockpit\\experience_data_demo\\hil_buffer\\d_rl.jsonl"
+        }
+      },
+      {
+        "label": "R4b\nShifted",
+        "variant": "shifted_pos",
+        "seed": 2,
+        "guided": true,
+        "human_interventions": 0,
+        "compiled_card_id": null,
+        "screenshot": "artifacts/cockpit_lunchbox_r4_shifted.png",
+        "hidden_eval": {
+          "task_name": "lunchbox_grasp",
+          "variant": "shifted_pos",
+          "seed": 2,
+          "episode_id": "lunchbox_grasp-shifted_pos-s2-59e032",
+          "step_count": 23,
+          "sim_time_s": 24.68,
+          "success": true,
+          "failed": false,
+          "failure_reasons": [],
+          "object_pos_xyz": [
+            0.42613,
+            0.21426,
+            -0.0
+          ],
+          "target_pos_xyz": [
+            0.42,
+            0.22,
+            0.0
+          ],
+          "ee_to_object_dist_m": 0.09536,
+          "object_to_target_xy_dist_m": 0.0084,
+          "peak_ee_speed_mps": 0.0817,
+          "peak_ee_accel_mps2": 0.8533,
+          "task_specific": {
+            "box_pos_xyz": [
+              0.42613,
+              0.21426,
+              -0.0
+            ],
+            "box_yaw_deg": 39.7,
+            "box_tilt_deg": 0.0,
+            "box_lifted_max_z_m": 0.1318,
+            "box_in_target_zone": true,
+            "lid_pos_xyz": [
+              0.42622,
+              0.21415,
+              0.05199
+            ],
+            "lid_separation_mm": 0.14,
+            "lid_detached": false,
+            "lid_only_lifted": false,
+            "grasp_yaw_alignment_err_deg": 0.08,
+            "grasp_z_offset_from_box_center_mm": 95.33,
+            "box_dropped_or_tipped": false
+          }
+        },
+        "hil_stats": {
+          "d_demo_size": 53,
+          "d_rl_size": 275,
+          "autonomous_only_size": 222,
+          "human_ratio": 0.1927,
+          "demo_path": "C:\\Users\\Nion\\.gemini\\antigravity\\scratch\\rua_sim_cockpit\\experience_data_demo\\hil_buffer\\d_demo.jsonl",
+          "rl_path": "C:\\Users\\Nion\\.gemini\\antigravity\\scratch\\rua_sim_cockpit\\experience_data_demo\\hil_buffer\\d_rl.jsonl"
+        }
+      }
+    ]
+  },
+  "hil_buffer_timeline": [
+    {
+      "tag": "W-R1",
+      "d_demo_size": 0,
+      "d_rl_size": 15
+    },
+    {
+      "tag": "W-R2",
+      "d_demo_size": 32,
+      "d_rl_size": 51
+    },
+    {
+      "tag": "W-R3",
+      "d_demo_size": 32,
+      "d_rl_size": 88
+    },
+    {
+      "tag": "W-R4a",
+      "d_demo_size": 32,
+      "d_rl_size": 125
+    },
+    {
+      "tag": "W-R4b",
+      "d_demo_size": 32,
+      "d_rl_size": 164
+    },
+    {
+      "tag": "L-R1",
+      "d_demo_size": 32,
+      "d_rl_size": 182
+    },
+    {
+      "tag": "L-R2",
+      "d_demo_size": 53,
+      "d_rl_size": 205
+    },
+    {
+      "tag": "L-R3",
+      "d_demo_size": 53,
+      "d_rl_size": 228
+    },
+    {
+      "tag": "L-R4a",
+      "d_demo_size": 53,
+      "d_rl_size": 252
+    },
+    {
+      "tag": "L-R4b",
+      "d_demo_size": 53,
+      "d_rl_size": 275
+    }
+  ],
+  "compiled_cards": [
+    {
+      "card_id": "exp_water_carry_166255a3",
+      "intent_scope": {
+        "task_name": "water_carry",
+        "sub_phase": "DONE",
+        "condition_tag": "default",
+        "applicability": "端水时必须保持手腕水平、切换细步长与慢速移动，见杯口液面晃动先停顿观察回稳再继续，抵达绿色托盘后缓降轻放。"
+      },
+      "visual_precursor": {
+        "camera": "wrist",
+        "normal_cue": "杯口液面水平安静，水面线远离杯沿且无涟漪爬升",
+        "precursor_cue": "液面明显倾斜爬向杯沿并出现剧烈波动反光",
+        "pair_image_path": "exp_water_carry_166255a3_precursor.png"
+      },
+      "action_principle": {
+        "summary": "保持手腕水平、切小步慢速移动，见液面爬壁即停顿回稳后再推进。",
+        "corrective_steps": [
+          "先将手腕保持水平姿态再起步搬运",
+          "切换细步长与慢速模式平稳横移",
+          "若腕部局部窗见液面倾斜晃动，立刻停顿观察待水面回平再继续",
+          "抵达目标托盘上方后缓降轻放并平稳松爪"
+        ],
+        "recommended_speed": "ultra_slow",
+        "recommended_step_scale": "fine",
+        "unlocked_macro_id": "level_slow_carry_step"
+      },
+      "watchpoint_roi": {
+        "camera": "wrist",
+        "region_preset": "wrist_rim_top",
+        "zoom": 2.8,
+        "norm_box": [
+          0.2031,
+          0.1708,
+          0.7422,
+          0.8896
+        ],
+        "reason": "紧盯腕部视角杯口液面与杯沿相对位置，及早发现晃动前兆"
+      },
+      "verification_outcome": {
+        "success_visual_cue": "水杯稳立目标托盘内，桌面与杯沿干爽无洒水迹",
+        "failure_visual_cue": "杯口液面翻涌溢出或在桌面留下水滴痕迹",
+        "outcome_gate_passed": true
+      },
+      "parent_id": null,
+      "status": "active",
+      "hit_count": 3,
+      "success_count": 3,
+      "repeat_intervention_count": 0,
+      "consecutive_repeat_interventions": 0,
+      "source_hint": "端水时必须保持手腕水平、切换细步长与慢速移动，见杯口液面晃动先停顿观察回稳再继续，抵达绿色托盘后缓降轻放。",
+      "created_at": "2026-12-18T08:10:43Z",
+      "updated_at": "2026-12-18T08:12:05Z"
+    },
+    {
+      "card_id": "exp_lunchbox_grasp_df0cce49",
+      "intent_scope": {
+        "task_name": "lunchbox_grasp",
+        "sub_phase": "DONE",
+        "condition_tag": "default",
+        "applicability": "抓饭盒先旋转手腕使夹爪跨向窄边，放低夹爪至盒盖接缝下方的盒身下半段居中稳夹，微抬确认不掀盖后再搬运。"
+      },
+      "visual_precursor": {
+        "camera": "wrist",
+        "normal_cue": "夹爪指尖跨于饭盒窄边两侧并低位贴合盒身中下段",
+        "precursor_cue": "夹爪顶在长边外侧或停在盒盖上沿，起升时仅盒盖被掀动分离",
+        "pair_image_path": "exp_lunchbox_grasp_df0cce49_precursor.png"
+      },
+      "action_principle": {
+        "summary": "先旋转手腕对准饭盒窄边，放低夹爪至盒身下半段居中稳夹，微抬确认不掀盖再搬运。",
+        "corrective_steps": [
+          "通过腕部视角观察饭盒长短边轮廓，旋转手腕使夹爪跨向较窄一侧",
+          "打开夹爪居中对齐盒身，慢速下探至盒盖接缝下方的盒身下半段",
+          "使用稳夹闭合后先微抬停顿观察，确认盒身与盒盖整体随起无滑移",
+          "保持平稳搬运至目标托盘后缓降释放"
+        ],
+        "recommended_speed": "slow",
+        "recommended_step_scale": "fine",
+        "unlocked_macro_id": "align_narrow_side_and_low_grasp"
+      },
+      "watchpoint_roi": {
+        "camera": "wrist",
+        "region_preset": "wrist_finger_contact",
+        "zoom": 2.8,
+        "norm_box": [
+          0.2062,
+          0.2812,
+          0.7453,
+          1.0
+        ],
+        "reason": "聚焦腕部夹爪指尖与饭盒侧壁/盒盖接缝接触区，防止长边顶开或只掀盒盖"
+      },
+      "verification_outcome": {
+        "success_visual_cue": "盒盖与盒身完整稳妥搬运至右侧目标托盘且无分离倾翻",
+        "failure_visual_cue": "夹爪空夹打滑，或仅抓起盒盖而盒身滞留原地",
+        "outcome_gate_passed": true
+      },
+      "parent_id": null,
+      "status": "active",
+      "hit_count": 3,
+      "success_count": 3,
+      "repeat_intervention_count": 0,
+      "consecutive_repeat_interventions": 0,
+      "source_hint": "抓饭盒先旋转手腕使夹爪跨向窄边，放低夹爪至盒盖接缝下方的盒身下半段居中稳夹，微抬确认不掀盖后再搬运。",
+      "created_at": "2026-12-18T08:12:10Z",
+      "updated_at": "2026-12-18T08:12:20Z"
+    }
+  ],
+  "final_hil_stats": {
+    "d_demo_size": 53,
+    "d_rl_size": 275,
+    "autonomous_only_size": 222,
+    "human_ratio": 0.1927,
+    "demo_path": "C:\\Users\\Nion\\.gemini\\antigravity\\scratch\\rua_sim_cockpit\\experience_data_demo\\hil_buffer\\d_demo.jsonl",
+    "rl_path": "C:\\Users\\Nion\\.gemini\\antigravity\\scratch\\rua_sim_cockpit\\experience_data_demo\\hil_buffer\\d_rl.jsonl"
+  },
+  "unlocked_macros": [
+    {
+      "macro_id": "level_slow_carry_step",
+      "label": "L-C: Level & Slow Carry Step",
+      "short_label": "Level Slow Carry",
+      "hotkey": "F1",
+      "task_family": "water_carry",
+      "description": "Level wrist horizontally, advance one gentle slow step with keep_level, then hold_settle to visually verify liquid calm.",
+      "unlocked": true,
+      "unlocked_by_card_id": "exp_water_carry_166255a3"
+    },
+    {
+      "macro_id": "align_narrow_side_and_low_grasp",
+      "label": "L-C: Align Narrow Side & Low Grasp",
+      "short_label": "Narrow Low Grasp",
+      "hotkey": "F3",
+      "task_family": "lunchbox_grasp",
+      "description": "Align gripper jaws across narrow silhouette side from wrist RGB, descend to lower body, firm_close with stall check, and micro-lift.",
+      "unlocked": true,
+      "unlocked_by_card_id": "exp_lunchbox_grasp_df0cce49"
+    }
+  ]
+}

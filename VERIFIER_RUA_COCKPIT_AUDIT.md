@@ -1,0 +1,106 @@
+# Independent Verifier Audit Report — RUA AI-Friendly Robotic Cockpit, Dual-Task MuJoCo Simulation & De-parameterized Experience Engine
+
+- **Date**: 2026-12-18
+- **Auditor**: `verifier` (Independent Auditor & Verifier)
+- **Swarm Scope**: `rua_sim_cockpit` (`@env-scout` `#93`, `@sim-builder` `#94` & `#98`, `@cockpit-exp` `#95` & `#97`, verifier bounce `#96`)
+- **Project Root**: [`rua_sim_cockpit/`](file:///C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/)
+- **Final Verdict**: **PASS (0 open `[Important]`, 0 open `[Nit]`)** — 4 `[Important]` bugs and 1 `[Nit]` caught during independent code/runtime/concurrency audit (`#96`), ALL resolved by `@sim-builder` (`#98`) and `@cockpit-exp` (`#97`), and independently re-verified passing (`19/19` cockpit/experience tests + `4/4` real-MuJoCo simulation tests + adversarial firewall/concurrency/Windows-SQLite probes).
+
+---
+
+## 1. Executive Summary & 5-Pillar Independent Audit Matrix
+
+| # | Audit Pillar | Verdict | Independent Verification Summary |
+|---|---|---|---|
+| 1 | **Open-Source Research, License Hygiene & Windows Reproducibility** (`#93`) | **PASS** | Audited [`ENV_RESEARCH_REPORT.md`](file:///C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/ENV_RESEARCH_REPORT.md), [`env_spec.json`](file:///C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/env_spec.json), [`requirements.txt`](file:///C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/requirements.txt), [`README.md`](file:///C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/README.md), official Apache-2.0 [`sim/assets/franka_emika_panda/LICENSE`](file:///C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/sim/assets/franka_emika_panda/LICENSE) (`10,349 B`), and all installed `.venv` distributions via `importlib.metadata`: **0 GPL packages** (`matplotlib` verified permissive Python Software Foundation License; `Roboparty/skydive-RUA` & `arpitg1304/armature` explicitly excluded). Untouched `F:\Robotic\B2DP`: [`A3U_CURRENT_BASELINE.md`](file:///F:/Robotic/B2DP/docs/A3U_CURRENT_BASELINE.md) SHA `e2226266...`, `git HEAD = 242d04e0...`. |
+| 2 | **Strict Zero-Privileged-Information Firewall (VETO GATE)** | **PASS** | Line-by-line audit of `sim/base_arm_env.py`, `sim/task_*.py`, `sim/slosh_dynamics.py`, `cockpit/{server,panel_renderer,skydive_bridge}.py`, `cockpit/static/{index.html,app.js,styles.css}`, `experience/{roi_cropper,macro_registry,hil_buffer,linter,compiler,store,retriever}.py`, and `demo_progression.py`. Caught and closed **1 `[Important]` string-metadata leak** (`variant`/`seed` embedded in `episode_id` and `last_receipt.message`, `#96` -> `#98`). Post-fix runtime verification confirms zero privileged keys AND zero `variant`/`seed` strings in `get_ai_observation()`, `/v1/ai/state`, `/v1/ai/prompt`, and live `/v1/ai/panel.jpg`. `BlindSkydiveAgent` operates strictly on pure `head_rgb`/`wrist_rgb` pixels + FK proprioception; zero debug lines or cheat overlays in MuJoCo. |
+| 3 | **Visual Clarity & Live Interactive Verification** | **PASS** | Visually inspected all 7 [`sim/previews/`](file:///C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/sim/previews/) PNGs, 10 [`artifacts/`](file:///C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/artifacts/) `1280×720` AI cockpit screenshots, 2 `256×256` pure-RGB `[NORMAL \| PRECURSOR]` pairs, `progression_curves.png`, and a live TestClient-rendered `/v1/ai/panel.jpg` (`1280×720`, `180,274 B`) confirming clean `RECEIPT: OK reset Reset lunchbox_grasp.` with zero leaked metadata. Water slosh/spill droplets and lunchbox short-axis/lid-lift failure modes are unmistakably visible in both `HEAD` and `WRIST` cameras. Verified `/ai`, `/mentor`, `/eval` view separation and `/v1/eval/metrics` isolation. |
+| 4 | **De-parameterized Experience Engine, HIL-SERL & Closed-Loop Progression** | **PASS** | Independently ran `tests/test_cockpit_and_experience.py` (**`19 passed in 3.73s`**), `sim/tests/test_sim_tasks.py` (**`4 passed`**), and adversarial probes: `ExperienceLinter` rejected **8/8** adversarial magic-number/privileged rules (`<=38%`, `3850`, `145mm`, `z < 0.04m`, `32 deg`, `(0.45, 0.20, 0.12)`, `cup_pos`/`slosh_angle`, `28毫米`); `ExperienceStore` verified DAG condition-splitting (no overwrite) and 2x repeat-intervention auto-deprecation; `HILReplayBuffer` verified strict dual-write (`D_demo` + `D_RL`) on human intervention vs `D_RL`-only on autonomous trials; saved demo cards (`exp_water_carry_166255a3.json`, `exp_lunchbox_grasp_df0cce49.json`), `graph.sqlite` (`2` cards, `2` logs), `d_demo.jsonl` (`53`), `d_rl.jsonl` (`275`), and [`progression_report.json`](file:///C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/artifacts/progression_report.json) all match 100%. |
+| 5 | **Defect Closure & Repository Hygiene** | **PASS** | All 4 `[Important]` bugs + 1 `[Nit]` from `#96` resolved and independently re-verified (`0` open `[Important]`, `0` open `[Nit]`). All 61 peer files verified: `CR = 0` (pure LF) on every text/JSON/JSONL file, `PYCACHE = 0`, `PYC = 0`. |
+
+---
+
+## 2. Severity-Tagged Findings & Verification Closure Log
+
+### 2.1 `[Important]` (RESOLVED & RE-VERIFIED) — Hidden `variant` & `seed` Metadata String Leak in `get_ai_observation()`
+
+- **Where**: [`sim/base_arm_env.py`](file:///C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/sim/base_arm_env.py#L623-L668) and [`sim/base_arm_env.py`](file:///C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/sim/base_arm_env.py#L1367-L1380).
+- **Root Cause Found (`#96`)**: `reset()` previously formatted `episode_id = f"{self.TASK_NAME}-{variant_str}-s{self._seed}-..."` and `last_receipt.message = f"Reset {self.TASK_NAME} ({variant_str}, seed={self._seed})."`. Although `"variant"` was in `FORBIDDEN_EXACT_KEYS`, embedding it in string values leaked hidden variant names (`rotated_45`, `fuller_cup`, `shifted_target`, `shifted_pos`) directly into `/v1/ai/state`, `/v1/ai/prompt`, AND rendered text on `/v1/ai/panel.jpg` (`RECEIPT: OK reset Reset lunchbox_grasp (rotated_45, seed=7).`).
+- **Resolution & Re-Verification (`#98`)**: `@sim-builder` replaced `episode_id` with opaque `f"{self.TASK_NAME}-{uuid.uuid4().hex[:8]}"`, reset message with `f"Reset {self.TASK_NAME}."`, added `"variant"` & `"seed"` to `FORBIDDEN_AI_KEYS`, added a runtime string-leak firewall assertion in `_build_ai_observation_locked()`, and added `_assert_no_variant_or_seed_leak()` in [`sim/tests/test_sim_tasks.py`](file:///C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/sim/tests/test_sim_tasks.py). Independently verified on live `lunchbox_grasp (variant="rotated_45", seed=7)`: `episode_id = 'lunchbox_grasp-128a4a7c'`, `last_receipt.message = 'Reset lunchbox_grasp.'`, `'rotated_45' not in /v1/ai/prompt`, and visually confirmed spotless on freshly rendered `/v1/ai/panel.jpg`. **Status: RESOLVED.**
+
+### 2.2 `[Important]` (RESOLVED & RE-VERIFIED) — Lock Contention Blocked Mid-Flight M2/M3/M4 Preemption in `CockpitController`
+
+- **Where**: [`cockpit/server.py`](file:///C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/cockpit/server.py#L556-L796).
+- **Root Cause Found (`#96`)**: `CockpitController.execute_ai_action()` holds `self._lock` throughout `self.env.step_action()`. Because `human_takeover()`, `human_estop()`, and `human_set_mode()` previously acquired `with self._lock:` *before* calling `self.env.interrupt_motion()`, concurrent M2/M4 intervention blocked until the entire AI move completed (`ai_elapsed = 0.403 s`, `takeover_call_blocked = 0.268 s`, `status = OK`, `interrupted = False`, full `4.21 s` simulated move executed).
+- **Resolution & Re-Verification (`#97`)**: `@cockpit-exp` moved `self.lease` updates and lock-free `self.env.interrupt_motion(..., lease_id=None)` *before* `with self._lock:` in `human_takeover()`, `human_estop()`, and `human_set_mode()`, added inter-substep lease checking inside `run_macro`, and added `test_concurrent_midflight_m2_and_m4_preemption_via_cockpit`. Independently re-verified with our own concurrent thread test: `ai_elapsed = 0.166 s`, `takeover_call_blocked = 0.029 s`, AI receipt `status = INTERRUPTED_BY_HUMAN`, `interrupted = True`, `msg = "Motion interrupted cleanly at 1.61s (human_m2_takeover)."`. **Status: RESOLVED.**
+
+### 2.3 `[Important]` (RESOLVED & RE-VERIFIED) — Missing `F1`–`F4` L-C Macro Hotkeys on `/ai` Frontend
+
+- **Where**: [`cockpit/static/app.js`](file:///C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/cockpit/static/app.js#L262-L281).
+- **Root Cause Found (`#96`)**: `README.md`, `panel_renderer.py`, and the `/ai` buttons advertised `F1`–`F4` hotkeys for unlocked L-C Closed-Loop Macros, but `window.addEventListener("keydown", ...)` had no handler for `F1`–`F4`.
+- **Resolution & Re-Verification (`#97`)**: `@cockpit-exp` bound `F1`–`F4` with `ev.preventDefault()`, matching the unlocked macro in `latestState.macros` and submitting `{ cmd_type: "run_macro", macro_id: match.macro_id }` with `source = "hotkey"`. Independently verified in `app.js:272-280`. **Status: RESOLVED.**
+
+### 2.4 `[Important]` (RESOLVED & RE-VERIFIED) — Unclosed `sqlite3.Connection` Handles Locked `graph.sqlite` on Windows
+
+- **Where**: [`experience/store.py`](file:///C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/experience/store.py#L125-L137).
+- **Root Cause Found (`#96`)**: `with sqlite3.connect(...) as conn:` only commits/rolls back without closing the connection, causing `[WinError 32]` file-lock failures on Windows cleanup.
+- **Resolution & Re-Verification (`#97`)**: `@cockpit-exp` converted `_connect()` into a `@contextmanager` that commits on success, rolls back on error, and unconditionally calls `conn.close()` in `finally`, plus added `test_sqlite_handles_closed_for_windows_cleanup`. Independently re-verified: strict `tempfile.TemporaryDirectory()` (without `ignore_cleanup_errors`) now cleans up `graph.sqlite` on Windows with exit code `0` and zero `[WinError 32]`. **Status: RESOLVED.**
+
+### 2.5 `[Nit]` (RESOLVED) — Stale Fallback Step Constant in `app.js`
+
+- **Where**: [`cockpit/static/app.js`](file:///C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/cockpit/static/app.js#L206).
+- **Resolution (`#97`)**: Updated `STEP_METERS[scale] || 0.035` -> `0.025` to match `STEP_METERS.medium`. **Status: RESOLVED.**
+
+### 2.6 `[Pre-existing]` (Informational)
+
+- `starlette.testclient` emits a benign `StarletteDeprecationWarning` regarding `httpx` vs `httpx2` under `pytest`; does not affect runtime uvicorn/FastAPI operation.
+- Historical `artifacts/progression_report.json` was generated prior to `#98`'s `episode_id` cleanup and resides strictly in the researcher-only offline evaluation artifact directory (zero AI channel exposure); all 10 live MuJoCo rounds' physics outcomes (`water_carry` R1 fail 11/28 spilled -> R2 guided pass -> R3/R4a/R4b 0-intervention pass; `lunchbox_grasp` R1 lid-only fail -> R2 guided pass -> R3/R4a/R4b 0-intervention pass) remain 100% physically valid.
+
+---
+
+## 3. Visual Inspection Evidence (All Cameras, Precursors, Cockpit & Curves)
+
+All visual assets were directly inspected via `read_file`:
+
+1. **Dual-Camera Simulation Previews (`sim/previews/`)**:
+   - [`water_carry_init.png`](file:///C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/sim/previews/water_carry_init.png), [`water_carry_fail_spill.png`](file:///C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/sim/previews/water_carry_fail_spill.png), [`water_carry_success.png`](file:///C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/sim/previews/water_carry_success.png): Crisp Franka Panda + translucent cup + bright cyan meniscus + 28 cobalt droplets; cold-start failure visibly scatters spilled droplets across the tabletop and over the cup rim in `wrist_cam`; guided success sets cup dead-center on the green tray with all 28 droplets intact.
+   - [`lunchbox_grasp_init.png`](file:///C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/sim/previews/lunchbox_grasp_init.png), [`lunchbox_grasp_fail_unaligned.png`](file:///C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/sim/previews/lunchbox_grasp_fail_unaligned.png), [`lunchbox_grasp_fail_lid_only.png`](file:///C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/sim/previews/lunchbox_grasp_fail_lid_only.png), [`lunchbox_grasp_success.png`](file:///C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/sim/previews/lunchbox_grasp_success.png): Rotated cream box body + separable coral-orange lid; Failure Mode 1 visibly collides with the 145 mm long axis; Failure Mode 2 unmistakably lifts ONLY the coral-orange lid leaving the cream body on the start mat; guided success delivers the intact lunchbox cleanly onto the green tray.
+2. **AI `1280×720` Cockpit Panels & Precursor Crops (`artifacts/` + Live API)**:
+   - Inspected [`cockpit_water_r1_fail.png`](file:///C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/artifacts/cockpit_water_r1_fail.png), [`cockpit_water_r2_takeover.png`](file:///C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/artifacts/cockpit_water_r2_takeover.png), [`cockpit_water_r3_success.png`](file:///C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/artifacts/cockpit_water_r3_success.png), [`cockpit_water_r4_fuller.png`](file:///C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/artifacts/cockpit_water_r4_fuller.png), [`cockpit_water_r4_shifted.png`](file:///C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/artifacts/cockpit_water_r4_shifted.png), [`cockpit_lunchbox_r1_fail.png`](file:///C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/artifacts/cockpit_lunchbox_r1_fail.png), [`cockpit_lunchbox_r2_takeover.png`](file:///C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/artifacts/cockpit_lunchbox_r2_takeover.png), [`cockpit_lunchbox_r3_success.png`](file:///C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/artifacts/cockpit_lunchbox_r3_success.png), [`cockpit_lunchbox_r4_rotated.png`](file:///C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/artifacts/cockpit_lunchbox_r4_rotated.png), [`cockpit_lunchbox_r4_shifted.png`](file:///C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/artifacts/cockpit_lunchbox_r4_shifted.png), plus post-fix live `/v1/ai/panel.jpg`: exact `1280×720`, crisp high-contrast buttons/hotkeys, pure-RGB Watchpoint ROI zoom, Reference Alert qualitative principle (`<=100` chars) + `[NORMAL | PRECURSOR]` pair, dynamic L-C Macro unlock indicators, strictly FK/gripper proprioception, zero privileged truth.
+   - Inspected [`precursor_water_carry.png`](file:///C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/artifacts/precursor_water_carry.png), [`precursor_lunchbox_grasp.png`](file:///C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/artifacts/precursor_lunchbox_grasp.png), and [`progression_curves.png`](file:///C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/artifacts/progression_curves.png): clean 4-panel progression plots showing spill drop (`11 -> 0`), peak slosh drop (`34.0° -> 3.7°–4.0°`), lid separation drop (`384.9 mm -> 0.1–0.2 mm`), intervention drop (`R1 fail -> R2 1 int -> R3/R4a/R4b 0 int pass`), and strict HIL-SERL dual-buffer invariant (`D_demo = 0 -> 32 -> 53` only on R2 interventions; `D_RL = 15 -> 275`).
+
+---
+
+## 4. Key Independently Verified Deliverable SHA-256 Manifest
+
+All 61 project deliverables verified (`PYCACHE = 0`, `PYC = 0`, `CR = 0` on all text/JSON/JSONL files):
+
+| File (`C:\Users\Nion\.gemini\antigravity\scratch\rua_sim_cockpit\...`) | Bytes | LF | Independently Verified SHA-256 |
+|---|---:|:---:|---|
+| [`ENV_RESEARCH_REPORT.md`](file:///C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/ENV_RESEARCH_REPORT.md) | 21,065 | `CR=0` | `383096cc8d07140392d1b0408be93f9c5515c71d526a6e412d1199a7e741836a` |
+| [`env_spec.json`](file:///C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/env_spec.json) | 25,814 | `CR=0` | `e61029befa1a6efa100fb7bba7793cb554a1064df42b96c6e26c5bb26f3f8763` |
+| [`README.md`](file:///C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/README.md) | 11,283 | `CR=0` | `aeb9dcab04e914ae2de9daae47219af64c5912cc4e7b416d5f300c99a97c9959` |
+| [`requirements.txt`](file:///C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/requirements.txt) | 436 | `CR=0` | `4f0e074f19466315afe045507584507605abc6038dabdf089aad6def27263b55` |
+| [`run_cockpit.py`](file:///C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/run_cockpit.py) | 3,377 | `CR=0` | `14032eddb876ebc4de333f4325b6071159665ae62f94f8eb257f91544b4f03c4` |
+| [`demo_progression.py`](file:///C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/demo_progression.py) | 48,279 | `CR=0` | `43f594c6a3b2a4d289ae3f8568015d9ddbfd3ee1b791243ff40cee23c9fbb3ca` |
+| [`sim/base_arm_env.py`](file:///C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/sim/base_arm_env.py) | 54,098 | `CR=0` | `be42748323238201168caec644f03731d360559d09418be967928905df1f2b0b` |
+| [`sim/ik_controller.py`](file:///C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/sim/ik_controller.py) | 29,547 | `CR=0` | `61d827a33f2143b551653b2fe9783ee9c0cc31f07566d98904abe10fedaeed20` |
+| [`sim/slosh_dynamics.py`](file:///C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/sim/slosh_dynamics.py) | 7,783 | `CR=0` | `fa552d1880214ad70028311ff9d53f32370d15ec9184edcda442887e115b6f04` |
+| [`sim/task_water_carry.py`](file:///C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/sim/task_water_carry.py) | 25,060 | `CR=0` | `d36f513f3aa9228759b6ec63e108b6237379a05b7cc1fd61b0530955119e8197` |
+| [`sim/task_lunchbox_grasp.py`](file:///C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/sim/task_lunchbox_grasp.py) | 17,783 | `CR=0` | `edf2f15449f6c2c2904b9bd82444a8b0601c1ec16f4cd8cc893cbf8ecb2d8ead` |
+| [`sim/tests/test_sim_tasks.py`](file:///C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/sim/tests/test_sim_tasks.py) | 21,582 | `CR=0` | `106676f78ef642e0c64cfb9d8d379d1119e5a9995331df6c304aaed965c78773` |
+| [`cockpit/server.py`](file:///C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/cockpit/server.py) | 46,117 | `CR=0` | `f1cdf2c5139dc5a16bbc7ef02db5b6367436a818e8037dcb3c886a52094b8000` |
+| [`cockpit/panel_renderer.py`](file:///C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/cockpit/panel_renderer.py) | 21,456 | `CR=0` | `6f2a3784130c27c1e6dac2044f262df05f27a3c345492ef8e01a826a0d7490b2` |
+| [`cockpit/skydive_bridge.py`](file:///C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/cockpit/skydive_bridge.py) | 22,765 | `CR=0` | `5da9a368bc0331d0c9d4057828e43968fcce9b995c50ce47487a837a3ed21bc0` |
+| [`cockpit/static/index.html`](file:///C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/cockpit/static/index.html) | 15,718 | `CR=0` | `023c58563ee45d1e6e119989e78163eb04ae9bb223e04f77e74bb67b41e159d4` |
+| [`cockpit/static/app.js`](file:///C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/cockpit/static/app.js) | 22,159 | `CR=0` | `fa77c2e847abd8c4d2317b844ac09b4879289527eae8c729045c6df447dd9a26` |
+| [`cockpit/static/styles.css`](file:///C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/cockpit/static/styles.css) | 11,553 | `CR=0` | `213602da7100f97aea503773fbf72208635439007fff98d3ad832fce236dc8d9` |
+| [`experience/linter.py`](file:///C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/experience/linter.py) | 10,701 | `CR=0` | `74b7f7bc19f67873c7eee58448e3b6950b48a5f29b00ff2fe663c4adcb07fdeb` |
+| [`experience/store.py`](file:///C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/experience/store.py) | 20,885 | `CR=0` | `473e0e222ca11fc20add32d290c9d0833c42a52f9399722502031edfc186fc2f` |
+| [`experience/compiler.py`](file:///C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/experience/compiler.py) | 12,909 | `CR=0` | `2df062b8e163dfac0d5429274427e9317ac534520523e3bb91a225ec8e2cdb21` |
+| [`experience/hil_buffer.py`](file:///C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/experience/hil_buffer.py) | 7,757 | `CR=0` | `694a314f59764776fb890fb4b2c942c0e8472d307eea52af9c9c03f04494008c` |
+| [`experience/macro_registry.py`](file:///C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/experience/macro_registry.py) | 12,943 | `CR=0` | `eecfd3846a071c97ef48824538380c9f30354d14ba81f9cf9f7c567e32cb4a7c` |
+| [`experience/roi_cropper.py`](file:///C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/experience/roi_cropper.py) | 11,911 | `CR=0` | `adbc865acc23fd44908a407d0afe11ee672b3cd12688221fc8c4b966a228ff75` |
+| [`tests/test_cockpit_and_experience.py`](file:///C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/tests/test_cockpit_and_experience.py) | 25,820 | `CR=0` | `97c5c9482b6b6bab5ce331ce3a1e193b74b7763ad15d079c847c4c75049f223b` |
+| [`artifacts/progression_report.json`](file:///C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/artifacts/progression_report.json) | 27,266 | `CR=0` | `298102a784ec41c1405fbde98c3e0413c019f75d8ad02f3a3ad59ad92837042a` |
+| [`artifacts/progression_curves.png`](file:///C:/Users/Nion/.gemini/antigravity/scratch/rua_sim_cockpit/artifacts/progression_curves.png) | 264,853 | BIN | `a345d0ec7c556284049d61e63b928f81dee756dd7d521ce5a0ea3342c304cee4` |

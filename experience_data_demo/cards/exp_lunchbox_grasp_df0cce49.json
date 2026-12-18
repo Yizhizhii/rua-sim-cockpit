@@ -1,0 +1,53 @@
+{
+  "card_id": "exp_lunchbox_grasp_df0cce49",
+  "intent_scope": {
+    "task_name": "lunchbox_grasp",
+    "sub_phase": "DONE",
+    "condition_tag": "default",
+    "applicability": "抓饭盒先旋转手腕使夹爪跨向窄边，放低夹爪至盒盖接缝下方的盒身下半段居中稳夹，微抬确认不掀盖后再搬运。"
+  },
+  "visual_precursor": {
+    "camera": "wrist",
+    "normal_cue": "夹爪指尖跨于饭盒窄边两侧并低位贴合盒身中下段",
+    "precursor_cue": "夹爪顶在长边外侧或停在盒盖上沿，起升时仅盒盖被掀动分离",
+    "pair_image_path": "exp_lunchbox_grasp_df0cce49_precursor.png"
+  },
+  "action_principle": {
+    "summary": "先旋转手腕对准饭盒窄边，放低夹爪至盒身下半段居中稳夹，微抬确认不掀盖再搬运。",
+    "corrective_steps": [
+      "通过腕部视角观察饭盒长短边轮廓，旋转手腕使夹爪跨向较窄一侧",
+      "打开夹爪居中对齐盒身，慢速下探至盒盖接缝下方的盒身下半段",
+      "使用稳夹闭合后先微抬停顿观察，确认盒身与盒盖整体随起无滑移",
+      "保持平稳搬运至目标托盘后缓降释放"
+    ],
+    "recommended_speed": "slow",
+    "recommended_step_scale": "fine",
+    "unlocked_macro_id": "align_narrow_side_and_low_grasp"
+  },
+  "watchpoint_roi": {
+    "camera": "wrist",
+    "region_preset": "wrist_finger_contact",
+    "zoom": 2.8,
+    "norm_box": [
+      0.2062,
+      0.2812,
+      0.7453,
+      1.0
+    ],
+    "reason": "聚焦腕部夹爪指尖与饭盒侧壁/盒盖接缝接触区，防止长边顶开或只掀盒盖"
+  },
+  "verification_outcome": {
+    "success_visual_cue": "盒盖与盒身完整稳妥搬运至右侧目标托盘且无分离倾翻",
+    "failure_visual_cue": "夹爪空夹打滑，或仅抓起盒盖而盒身滞留原地",
+    "outcome_gate_passed": true
+  },
+  "parent_id": null,
+  "status": "active",
+  "hit_count": 3,
+  "success_count": 3,
+  "repeat_intervention_count": 0,
+  "consecutive_repeat_interventions": 0,
+  "source_hint": "抓饭盒先旋转手腕使夹爪跨向窄边，放低夹爪至盒盖接缝下方的盒身下半段居中稳夹，微抬确认不掀盖后再搬运。",
+  "created_at": "2026-12-18T08:12:10Z",
+  "updated_at": "2026-12-18T08:12:20Z"
+}
