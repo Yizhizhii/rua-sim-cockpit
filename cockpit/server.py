@@ -340,13 +340,15 @@ class CockpitController:
         self.macro_registry.sync_from_store(self.store)
         self.compiler = ExperienceCompiler(self.store, self.macro_registry)
         self.hil_buffer = HILReplayBuffer(self.exp_dir / "hil_buffer")
-        self.lease = MotionLeaseManager()
+        self.lease = MotionLeaseManager(log_path=self.exp_dir / "session_events.jsonl")
 
         self._watchpoint_override: Optional[Dict[str, Any]] = None
         self._rgb_history: Deque[Tuple[np.ndarray, np.ndarray]] = deque(maxlen=16)
         self._prev_wrist_rgb: Optional[np.ndarray] = None
         self._pre_intervention_pair: Optional[Tuple[np.ndarray, np.ndarray]] = None
         self._last_safe_ee_pose: Optional[Dict[str, float]] = None
+        self._active_demo_actions: List[str] = []
+        self._last_human_demo_summary: List[str] = []
 
         self._sanitized_state: Dict[str, Any] = {}
         self._head_rgb: Optional[np.ndarray] = None
@@ -380,6 +382,9 @@ class CockpitController:
             wrist_rgb=self._wrist_rgb,
             active_human_hint=self.lease.snapshot().get("active_hint", ""),
             unlocked_macros=[m.to_ai_safe_dict() for m in self.macro_registry.list_unlocked()],
+        )
+        self._exp_context.recent_human_demo = list(
+            self._active_demo_actions[-6:] if self._active_demo_actions else self._last_human_demo_summary[-6:]
         )
 
     def _get_normal_and_precursor_frames(self, camera: str) -> Tuple[np.ndarray, np.ndarray]:
@@ -526,10 +531,66 @@ class CockpitController:
             sim_cmd["duration_s"] = float(dur if dur is not None else 0.45)
         return sim_cmd
 
+    @staticmethod
+    def _qualitative_demo_label(cmd: Dict[str, Any]) -> str:
+        """Convert a human action into a strictly de-parameterized qualitative step label."""
+        ctype = str(cmd.get("cmd_type") or cmd.get("type") or "")
+        if ctype == "set_step_scale":
+            return f"Scale:{str(cmd.get('scale', 'medium')).title()}"
+        if ctype == "set_speed":
+            return f"Speed:{str(cmd.get('speed_mode', 'normal')).replace('_', '-').title()}"
+        if ctype == "move_delta":
+            parts: List[str] = []
+            dx = float(cmd.get("dx", 0.0) or 0.0)
+            dy = float(cmd.get("dy", 0.0) or 0.0)
+            dz = float(cmd.get("dz", 0.0) or 0.0)
+            if abs(dx) > 1e-6:
+                parts.append("+X Fwd" if dx > 0 else "-X Back")
+            if abs(dy) > 1e-6:
+                parts.append("+Y Left" if dy > 0 else "-Y Right")
+            if abs(dz) > 1e-6:
+                parts.append("+Z Up" if dz > 0 else "-Z Down")
+            return "Move(" + "/".join(parts or ["Hold"]) + ")"
+        if ctype == "rotate_delta":
+            parts = []
+            dr = float(cmd.get("droll", 0.0) or 0.0)
+            dp = float(cmd.get("dpitch", 0.0) or 0.0)
+            dyaw = float(cmd.get("dyaw", 0.0) or 0.0)
+            if abs(dp) > 1e-6:
+                parts.append("Pitch+" if dp > 0 else "Pitch-")
+            if abs(dr) > 1e-6:
+                parts.append("Roll+" if dr > 0 else "Roll-")
+            if abs(dyaw) > 1e-6:
+                parts.append("Yaw+" if dyaw > 0 else "Yaw-")
+            return "Rotate(" + "/".join(parts or ["Zero"]) + ")"
+        if ctype == "gripper":
+            return f"Gripper:{str(cmd.get('mode', 'open')).replace('_', '-').title()}"
+        if ctype in ("wait_observe", "hold_settle"):
+            return "Wait/Observe"
+        if ctype == "keep_level_wrist":
+            return "LevelWrist"
+        if ctype == "run_macro":
+            return f"Macro:{cmd.get('macro_id', '')}"
+        if ctype == "task_done":
+            return "TaskDone"
+        return ctype or "Action"
+
+    def _record_human_demo_label(self, cmd: Dict[str, Any]) -> None:
+        lbl = self._qualitative_demo_label(cmd)
+        if not self._active_demo_actions or self._active_demo_actions[-1] != lbl:
+            self._active_demo_actions.append(lbl)
+            if len(self._active_demo_actions) > 12:
+                self._active_demo_actions = self._active_demo_actions[-12:]
+        self._last_human_demo_summary = list(self._active_demo_actions)
+        self._exp_context.recent_human_demo = list(self._last_human_demo_summary[-6:])
+
     def _execute_env_cmd(self, cmd: Dict[str, Any], is_human: bool, human_level: str) -> Dict[str, Any]:
         prev_safe = dict(self._sanitized_state)
         if isinstance(prev_safe.get("ee_pose"), dict):
             self._last_safe_ee_pose = dict(prev_safe["ee_pose"])
+
+        if is_human:
+            self._record_human_demo_label(cmd)
 
         ctype = str(cmd.get("cmd_type") or cmd.get("type") or "")
         if ctype == "set_step_scale":
@@ -668,6 +729,7 @@ class CockpitController:
                     condition_tag=req.condition_tag,
                     active_card_id=active_card.card_id if active_card else None,
                     roi_focus_hint=self._watchpoint_override,
+                    demo_actions=list(self._active_demo_actions or self._last_human_demo_summary),
                 )
                 compiled_info = {
                     "accepted": res.accepted,
@@ -676,6 +738,7 @@ class CockpitController:
                     "store_action": res.store_action,
                     "unlocked_macro_id": res.unlocked_macro_id,
                 }
+                self.lease.log_interaction("compiler", "M1_compile", compiled_info)
             self._refresh_from_env(self.env.get_ai_observation())
             return {"lease": snap, "compiled": compiled_info, "state": self.get_ai_state()}
 
@@ -693,6 +756,7 @@ class CockpitController:
 
         with self._lock:
             self._snapshot_pre_intervention_frames("wrist")
+            self._active_demo_actions = []
             if hasattr(self.env, "set_human_takeover"):
                 self.env.set_human_takeover(True, owner=owner)
             self._refresh_from_env(self.env.get_ai_observation())
@@ -740,6 +804,7 @@ class CockpitController:
                     condition_tag=req.condition_tag,
                     active_card_id=active_card.card_id if active_card else None,
                     roi_focus_hint=self._watchpoint_override,
+                    demo_actions=list(self._active_demo_actions or self._last_human_demo_summary),
                 )
                 compiled_info = {
                     "accepted": res.accepted,
@@ -748,7 +813,11 @@ class CockpitController:
                     "store_action": res.store_action,
                     "unlocked_macro_id": res.unlocked_macro_id,
                 }
+                self.lease.log_interaction("compiler", f"{level}_release_compile", compiled_info)
             self._pre_intervention_pair = None
+            if self._active_demo_actions:
+                self._last_human_demo_summary = list(self._active_demo_actions)
+            self._active_demo_actions = []
             snap = self.lease.human_release()
             if hasattr(self.env, "set_human_takeover"):
                 self.env.set_human_takeover(False, owner="human_m2")
@@ -832,10 +901,14 @@ class CockpitController:
             self.variant = req.variant
             self._rgb_history.clear()
             self._pre_intervention_pair = None
+            self._active_demo_actions = []
             self.lease.clear_estop_to_ready()
-            self.lease.set_human_hint("")
+            # Preserve an uncompiled M1 hint across reset if no ExperienceCard exists yet for this task
+            if self.store.list_cards(task_name=self.task_name, include_inactive=False):
+                self.lease.set_human_hint("")
             self.lease.set_step_scale("medium")
             self.lease.set_speed_mode("normal")
+            self.lease.log_interaction("human", "reset_task", {"task_name": self.task_name})
             raw = self.env.reset(seed=self.seed, variant=self.variant)
             self._refresh_from_env(raw)
             return {"task_name": self.task_name, "seed": self.seed, "variant": self.variant, "state": self.get_ai_state()}

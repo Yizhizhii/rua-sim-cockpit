@@ -608,3 +608,53 @@ def test_concurrent_midflight_m2_and_m4_preemption_via_cockpit(tmp_path: Path) -
         env.close()
 
 
+def test_real_m1_wording_m2_demo_trace_strict_linter_and_session_log(tmp_path: Path) -> None:
+    """Verify M1 wording is preserved (not boilerplate-overwritten), M2 demo actions surface on /ai,
+    raw numeric M1 hints are explicitly rejected by Linter, and session_events.jsonl persists on disk.
+    """
+    exp_dir = tmp_path / "exp_real_m1"
+    env = MockDummyEnv("water_carry")
+    ctrl = CockpitController(env=env, exp_dir=exp_dir, env_factory=lambda t: MockDummyEnv(t), task_name="water_carry")
+    client = TestClient(create_app(ctrl))
+
+    # 1) Numeric magic threshold in raw M1 hint MUST be explicitly rejected with clear reason
+    bad_resp = client.post(
+        "/v1/human/hint",
+        json={"hint_text": "端水时倾斜别超 15°，握力 <=38%", "compile_now": True, "outcome_verified": True},
+    )
+    assert bad_resp.status_code == 200
+    bad_comp = bad_resp.json()["compiled"]
+    assert bad_comp["accepted"] is False
+    assert "forbidden literal" in bad_comp["reason"].lower()
+
+    # 2) Clean custom M1 hint + M2 demonstration MUST preserve user's custom wording & demo trace
+    custom_hint = "先原地停顿等杯口液面彻底回稳，再小步平端向右推进"
+    assert client.post("/v1/human/takeover", json={"level": "M2"}).status_code == 200
+    assert client.post("/v1/human/hint", json={"hint_text": custom_hint, "compile_now": False}).status_code == 200
+    assert client.post("/v1/human/action", json={"type": "set_step_scale", "scale": "fine"}).status_code == 200
+    assert client.post("/v1/human/action", json={"type": "set_speed", "speed_mode": "ultra_slow"}).status_code == 200
+    assert client.post("/v1/human/action", json={"type": "move_delta", "dy": 0.01, "keep_level": True}).status_code == 200
+    assert client.post("/v1/human/action", json={"type": "wait_observe", "duration_sec": 0.2}).status_code == 200
+
+    rel = client.post("/v1/human/release", json={"compile_experience": True, "outcome_verified": True}).json()
+    assert rel["compiled"]["accepted"] is True
+
+    st = client.get("/v1/ai/state").json()
+    FirewallSanitizer.assert_ai_payload_clean(st)
+    card = st["experience"]["cards"][0]
+    assert custom_hint in card["principle_summary"], f"Expected user's real M1 text, got: {card['principle_summary']}"
+    assert any("人类示范动作序" in s for s in card["corrective_steps"])
+    assert len(st["experience"]["recent_human_demo"]) >= 3
+    assert "Scale:Fine" in st["experience"]["recent_human_demo"]
+
+    # 3) session_events.jsonl MUST be persisted to disk with AI/human/compiler entries
+    log_file = exp_dir / "session_events.jsonl"
+    assert log_file.exists()
+    lines = [json.loads(ln) for ln in log_file.read_text(encoding="utf-8").splitlines() if ln.strip()]
+    kinds = {ln["kind"] for ln in lines}
+    assert "M2_takeover" in kinds
+    assert "M1_hint" in kinds
+    assert "M2_release_compile" in kinds
+
+
+

@@ -280,61 +280,70 @@ def render_ai_cockpit_panel(
     else:
         canvas.paste(_fit_rgb_image(None, 332, 232, "NO ROI FRAME"), (581, ry + 2))
 
-    # 2) REFERENCE ALERT (y=322..578)
+    # 2) MANDATORY MENTOR RULES (y=322..578)
     has_card = primary_card is not None
-    alert_border = ACCENT_AMBER if (has_card or experience_context.active_human_hint) else BORDER_SUBTLE
+    alert_border = ACCENT_AMBER if (has_card or experience_context.active_human_hint or experience_context.recent_human_demo) else BORDER_SUBTLE
     ay = _draw_panel_box(
         draw,
         (576, 322, 918, 578),
-        "REFERENCE ALERT",
+        "MANDATORY MENTOR RULES",
         primary_card.card_id[:16] if has_card else "COLD START (0 CARDS)",
         border_col=alert_border,
-        title_col=ACCENT_AMBER if has_card else TEXT_MUTED,
+        title_col=ACCENT_AMBER if (has_card or experience_context.active_human_hint) else TEXT_MUTED,
         font_hdr=f_hdr,
     )
+    content_y = ay + 4
+    if experience_context.active_human_hint:
+        draw.rounded_rectangle([(584, content_y), (910, content_y + 24)], radius=4, fill=(146, 64, 14), outline=ACCENT_AMBER, width=2)
+        hint_line = _wrap_text(draw, f"M1 HINT: {experience_context.active_human_hint}", f_small, 316, max_lines=1)[0]
+        draw.text((590, content_y + 5), hint_line, fill=(254, 243, 199), font=f_small)
+        content_y += 28
+
     if has_card and primary_card is not None:
+        thumb_sz = 104 if experience_context.active_human_hint else 124
         pair_file = primary_card.visual_precursor.pair_image_path
         pair_loaded: Optional[Image.Image] = None
         if pair_file and vault_dir is not None:
             p_path = Path(vault_dir) / pair_file
             if p_path.exists():
                 try:
-                    pair_loaded = Image.open(p_path).convert("RGB").resize((142, 142), Image.Resampling.BILINEAR)
+                    pair_loaded = Image.open(p_path).convert("RGB").resize((thumb_sz, thumb_sz), Image.Resampling.BILINEAR)
                 except Exception:
                     pair_loaded = None
         if pair_loaded is not None:
-            canvas.paste(pair_loaded, (584, ay + 4))
+            canvas.paste(pair_loaded, (584, content_y))
         else:
-            draw.rectangle([(584, ay + 4), (726, ay + 146)], fill=(20, 28, 42), outline=BORDER_SUBTLE)
-            draw.text((598, ay + 66), "NORMAL | ALERT", fill=TEXT_MUTED, font=f_small)
+            draw.rectangle([(584, content_y), (584 + thumb_sz, content_y + thumb_sz)], fill=(20, 28, 42), outline=BORDER_SUBTLE)
+            draw.text((590, content_y + thumb_sz // 2 - 6), "NORMAL|ALERT", fill=TEXT_MUTED, font=f_small)
 
-        # Right side cues beside 142x142 thumbnail
-        rx_txt = 734
-        draw.text((rx_txt, ay + 4), "NORMAL:", fill=ACCENT_GREEN, font=f_key)
-        for i, ln in enumerate(_wrap_text(draw, primary_card.visual_precursor.normal_cue, f_small, 176, max_lines=3)):
-            draw.text((rx_txt, ay + 18 + i * 14), ln, fill=TEXT_PRIMARY, font=f_small)
+        rx_txt = 584 + thumb_sz + 8
+        rx_w = 910 - rx_txt
+        draw.text((rx_txt, content_y), "NORMAL:", fill=ACCENT_GREEN, font=f_key)
+        for i, ln in enumerate(_wrap_text(draw, primary_card.visual_precursor.normal_cue, f_small, rx_w, max_lines=2)):
+            draw.text((rx_txt, content_y + 13 + i * 13), ln, fill=TEXT_PRIMARY, font=f_small)
 
-        draw.text((rx_txt, ay + 66), "PRECURSOR:", fill=ACCENT_RED, font=f_key)
-        for i, ln in enumerate(_wrap_text(draw, primary_card.visual_precursor.precursor_cue, f_small, 176, max_lines=3)):
-            draw.text((rx_txt, ay + 80 + i * 14), ln, fill=(254, 202, 202), font=f_small)
+        draw.text((rx_txt, content_y + 44), "PRECURSOR:", fill=ACCENT_RED, font=f_key)
+        for i, ln in enumerate(_wrap_text(draw, primary_card.visual_precursor.precursor_cue, f_small, rx_w, max_lines=2)):
+            draw.text((rx_txt, content_y + 57 + i * 13), ln, fill=(254, 202, 202), font=f_small)
 
-        rec_tag = f"SPEED:{primary_card.action_principle.recommended_speed.upper()}  STEP:{primary_card.action_principle.recommended_step_scale.upper()}"
-        draw.text((rx_txt, ay + 130), rec_tag, fill=ACCENT_CYAN, font=f_key)
+        rec_tag = f"SPEED:{primary_card.action_principle.recommended_speed.upper()} STEP:{primary_card.action_principle.recommended_step_scale.upper()}"
+        draw.text((rx_txt, content_y + thumb_sz - 14), rec_tag, fill=ACCENT_CYAN, font=f_key)
 
-        # Qualitative principle summary (<= 100 chars) across full width
-        draw.rounded_rectangle([(584, ay + 152), (910, ay + 204)], radius=4, fill=(28, 39, 58), outline=ACCENT_AMBER, width=1)
-        for i, ln in enumerate(_wrap_text(draw, primary_card.action_principle.summary, f_body, 314, max_lines=3)):
-            draw.text((590, ay + 156 + i * 15), ln, fill=(254, 243, 199), font=f_body)
+        box_y = content_y + thumb_sz + 6
+        box_h = 46 if not experience_context.recent_human_demo else 38
+        draw.rounded_rectangle([(584, box_y), (910, min(550, box_y + box_h))], radius=4, fill=(28, 39, 58), outline=ACCENT_AMBER, width=1)
+        for i, ln in enumerate(_wrap_text(draw, primary_card.action_principle.summary, f_small, 314, max_lines=2)):
+            draw.text((590, box_y + 4 + i * 15), ln, fill=(254, 243, 199), font=f_small)
     else:
-        draw.text((590, ay + 24), "No distilled ExperienceCard retrieved yet.", fill=TEXT_MUTED, font=f_body)
-        draw.text((590, ay + 48), "Watch HEAD & WRIST RGB cameras carefully.", fill=TEXT_MUTED, font=f_small)
-        draw.text((590, ay + 68), "Human mentor M1/M2 guidance will compile here.", fill=TEXT_MUTED, font=f_small)
+        draw.text((590, content_y + 16), "No distilled ExperienceCard retrieved yet.", fill=TEXT_MUTED, font=f_body)
+        draw.text((590, content_y + 40), "Watch HEAD & WRIST RGB cameras carefully.", fill=TEXT_MUTED, font=f_small)
+        draw.text((590, content_y + 60), "Human mentor M1/M2 guidance will compile here.", fill=TEXT_MUTED, font=f_small)
 
-    # Live M1 human hint bar at bottom of Reference Alert box
-    if experience_context.active_human_hint:
-        draw.rounded_rectangle([(584, 548), (910, 572)], radius=4, fill=(120, 53, 15), outline=ACCENT_AMBER, width=1)
-        hint_line = _wrap_text(draw, f"M1 HINT: {experience_context.active_human_hint}", f_small, 316, max_lines=1)[0]
-        draw.text((590, 553), hint_line, fill=(254, 243, 199), font=f_small)
+    if experience_context.recent_human_demo:
+        demo_txt = "HUMAN DEMO: " + " -> ".join(experience_context.recent_human_demo[-5:])
+        draw.rounded_rectangle([(584, 552), (910, 574)], radius=4, fill=(14, 48, 72), outline=ACCENT_CYAN, width=1)
+        dline = _wrap_text(draw, demo_txt, f_small, 316, max_lines=1)[0]
+        draw.text((590, 556), dline, fill=(224, 242, 254), font=f_small)
 
     # 3) PROPRIOCEPTION STATUS BAR (y=586..710) — STRICTLY REAL-ROBOT ACCESSIBLE ONLY
     py = _draw_panel_box(draw, (576, 586, 918, 710), "PROPRIOCEPTION (FK / GRIPPER)", "NO SIM TRUTH", font_hdr=f_hdr)

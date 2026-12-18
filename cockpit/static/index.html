@@ -67,10 +67,13 @@
 
           <div class="panel alert-panel">
             <div class="panel-hdr hdr-amber">
-              <span>REFERENCE ALERT</span>
+              <span>MANDATORY MENTOR RULES</span>
               <span class="panel-sub" id="alert-card-id">COLD START (0 CARDS)</span>
             </div>
             <div class="alert-body">
+              <div id="active-hint-banner" class="hint-banner hidden">
+                <strong>&#9888; M1 MENTOR HINT:</strong> <span id="active-hint-text"></span>
+              </div>
               <div class="alert-top-row">
                 <div class="precursor-thumb-wrap">
                   <img id="img-precursor" alt="Normal vs Precursor RGB" class="hidden" />
@@ -90,8 +93,9 @@
               <div id="alert-principle-box" class="principle-box">
                 Waiting for distilled qualitative visual-action principles.
               </div>
-              <div id="active-hint-banner" class="hint-banner hidden">
-                <strong>M1 HINT:</strong> <span id="active-hint-text"></span>
+              <ul id="alert-steps-list" class="steps-list hidden"></ul>
+              <div id="human-demo-banner" class="demo-banner hidden">
+                <strong>HUMAN DEMO:</strong> <span id="human-demo-text"></span>
               </div>
             </div>
           </div>
@@ -219,6 +223,7 @@
           <button id="btn-m1-inject" class="m-btn m-amber">Inject M1 Hint</button>
           <button id="btn-m1-compile" class="m-btn m-green">Inject &amp; Compile Card</button>
         </div>
+        <div id="mentor-compile-status" class="compile-status hidden"></div>
       </div>
 
       <div class="mentor-card">
@@ -267,6 +272,17 @@
       <div class="mentor-card">
         <h3>6. Intervention History</h3>
         <div id="mentor-int-log" class="scroll-list"></div>
+      </div>
+
+      <div class="mentor-card">
+        <h3>7. Skydive Opening Prompt (Paste to Skydive)</h3>
+        <textarea id="skydive-opening-prompt" rows="4" readonly>You are controlling a robot arm via this 1280x720 AI Cockpit.
+CRITICAL RULE: Before EVERY click or keypress, READ the center-column "MANDATORY MENTOR RULES" box (including any orange "M1 MENTOR HINT", numbered corrective steps, and "HUMAN DEMO" action trace) and check "WATCHPOINT ROI".
+Always obey mentor rules first, pause while status badge is HUMAN_TAKEOVER or ESTOP, and prefer unlocked green L-C Macros (F1-F4) whenever available.</textarea>
+        <div class="mentor-btn-row">
+          <button id="btn-copy-skydive-prompt" class="m-btn m-cyan">Copy Opening Prompt</button>
+          <span id="copy-prompt-status" class="mentor-tip"></span>
+        </div>
       </div>
     </aside>
 

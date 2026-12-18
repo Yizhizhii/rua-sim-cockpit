@@ -123,11 +123,12 @@
       targetOverlay.classList.remove("hidden");
     }
 
-    // Reference Alert (active ExperienceCard + pure-RGB precursor pair)
+    // Reference Alert / Mandatory Mentor Rules (active ExperienceCard + steps + recent human demo)
     const cards = exp.cards || [];
     const primary = cards.length > 0 ? cards[0] : null;
     const precImg = document.getElementById("img-precursor");
     const precPh = document.getElementById("precursor-placeholder");
+    const stepsList = document.getElementById("alert-steps-list");
     if (primary) {
       document.getElementById("alert-card-id").textContent = primary.card_id;
       document.getElementById("alert-normal-cue").textContent = primary.visual_precursor.normal_cue;
@@ -138,6 +139,18 @@
         precImg.classList.remove("hidden");
         precPh.classList.add("hidden");
       }
+      const cSteps = primary.corrective_steps || [];
+      if (stepsList && cSteps.length > 0) {
+        stepsList.innerHTML = "";
+        cSteps.slice(0, 3).forEach((s, idx) => {
+          const li = document.createElement("li");
+          li.textContent = `${idx + 1}. ${s}`;
+          stepsList.appendChild(li);
+        });
+        stepsList.classList.remove("hidden");
+      } else if (stepsList) {
+        stepsList.classList.add("hidden");
+      }
     } else {
       document.getElementById("alert-card-id").textContent = "COLD START (0 CARDS)";
       document.getElementById("alert-normal-cue").textContent = "No active ExperienceCard retrieved yet.";
@@ -145,6 +158,7 @@
       document.getElementById("alert-principle-box").textContent = "Waiting for distilled qualitative visual-action principles.";
       precImg.classList.add("hidden");
       precPh.classList.remove("hidden");
+      if (stepsList) stepsList.classList.add("hidden");
     }
 
     const hintBanner = document.getElementById("active-hint-banner");
@@ -153,6 +167,15 @@
       hintBanner.classList.remove("hidden");
     } else {
       hintBanner.classList.add("hidden");
+    }
+
+    const demoBanner = document.getElementById("human-demo-banner");
+    const demoSteps = exp.recent_human_demo || [];
+    if (demoBanner && demoSteps.length > 0) {
+      document.getElementById("human-demo-text").textContent = demoSteps.join(" -> ");
+      demoBanner.classList.remove("hidden");
+    } else if (demoBanner) {
+      demoBanner.classList.add("hidden");
     }
 
     // Strictly real-robot proprioception (ee_pose in m & deg, gripper dict)
@@ -381,17 +404,38 @@
       });
     });
 
+    function showCompileFeedback(compiled, fallbackOkMsg) {
+      const box = document.getElementById("mentor-compile-status");
+      if (!box) return;
+      box.classList.remove("hidden", "status-ok", "status-err");
+      if (compiled) {
+        if (compiled.accepted) {
+          box.classList.add("status-ok");
+          const macroTxt = compiled.unlocked_macro_id ? ` | Unlocked Macro: ${compiled.unlocked_macro_id}` : "";
+          box.textContent = `✓ Compiled ${compiled.card_id} (${compiled.store_action})${macroTxt}`;
+        } else {
+          box.classList.add("status-err");
+          box.textContent = `✗ NOT Compiled: ${compiled.reason || "Rejected"}`;
+        }
+      } else if (fallbackOkMsg) {
+        box.classList.add("status-ok");
+        box.textContent = fallbackOkMsg;
+      }
+    }
+
     document.getElementById("btn-m1-inject").addEventListener("click", async () => {
       const text = document.getElementById("m1-hint-input").value.trim();
       if (!text) return;
       await postJson("/v1/human/hint", { hint_text: text, compile_now: false });
+      showCompileFeedback(null, `✓ Live M1 Hint injected onto /ai: "${text.slice(0, 48)}"`);
       refreshMentorExperience();
     });
 
     document.getElementById("btn-m1-compile").addEventListener("click", async () => {
       const text = document.getElementById("m1-hint-input").value.trim();
       if (!text) return;
-      await postJson("/v1/human/hint", { hint_text: text, compile_now: true, outcome_verified: true });
+      const res = await postJson("/v1/human/hint", { hint_text: text, compile_now: true, outcome_verified: true });
+      showCompileFeedback(res.data && res.data.compiled, null);
       refreshMentorExperience();
     });
 
@@ -409,15 +453,33 @@
     document.getElementById("btn-human-release").addEventListener("click", async () => {
       await postJson("/v1/human/release", { compile_experience: false });
       document.getElementById("mentor-level-label").textContent = "M0";
+      showCompileFeedback(null, "✓ Released control to AI (without compiling card).");
       refreshMentorExperience();
     });
 
     document.getElementById("btn-human-release-compile").addEventListener("click", async () => {
       const text = document.getElementById("m1-hint-input").value.trim();
-      await postJson("/v1/human/release", { compile_experience: true, hint_text: text, outcome_verified: true });
+      const res = await postJson("/v1/human/release", { compile_experience: true, hint_text: text, outcome_verified: true });
       document.getElementById("mentor-level-label").textContent = "M0";
+      showCompileFeedback(res.data && res.data.compiled, null);
       refreshMentorExperience();
     });
+
+    const copyBtn = document.getElementById("btn-copy-skydive-prompt");
+    if (copyBtn) {
+      copyBtn.addEventListener("click", async () => {
+        const ta = document.getElementById("skydive-opening-prompt");
+        const statusEl = document.getElementById("copy-prompt-status");
+        try {
+          await navigator.clipboard.writeText(ta.value);
+          if (statusEl) statusEl.textContent = "Copied!";
+        } catch (_) {
+          ta.select();
+          document.execCommand("copy");
+          if (statusEl) statusEl.textContent = "Selected/Copied!";
+        }
+      });
+    }
 
     document.getElementById("btn-m4-estop").addEventListener("click", async () => {
       await postJson("/v1/human/estop", { rollback: false });

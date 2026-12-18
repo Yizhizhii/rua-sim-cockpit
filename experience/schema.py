@@ -200,6 +200,7 @@ class ExperienceContext:
     retrieved: List[RetrievalResult] = field(default_factory=list)
     active_human_hint: str = ""
     unlocked_macros: List[Dict[str, Any]] = field(default_factory=list)
+    recent_human_demo: List[str] = field(default_factory=list)
 
     @property
     def primary_card(self) -> Optional[ExperienceCard]:
@@ -210,6 +211,7 @@ class ExperienceContext:
             "task_name": self.task_name,
             "sub_phase": self.sub_phase,
             "active_human_hint": self.active_human_hint,
+            "recent_human_demo": list(self.recent_human_demo),
             "cards": [r.to_ai_safe_dict() for r in self.retrieved],
             "unlocked_macros": list(self.unlocked_macros),
         }

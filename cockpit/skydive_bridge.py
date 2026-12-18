@@ -17,6 +17,7 @@ import urllib.error
 import urllib.request
 import uuid
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import numpy as np
@@ -232,9 +233,12 @@ class MotionLeaseManager:
         "fine": 3.0,
     }
 
-    def __init__(self) -> None:
+    def __init__(self, log_path: Optional[Path] = None) -> None:
         self._lock = threading.RLock()
         self._state = LeaseState()
+        self._log_path: Optional[Path] = Path(log_path) if log_path is not None else None
+        if self._log_path is not None:
+            self._log_path.parent.mkdir(parents=True, exist_ok=True)
 
     def snapshot(self) -> Dict[str, Any]:
         with self._lock:
@@ -357,17 +361,22 @@ class MotionLeaseManager:
             self._append_log(actor, kind, detail)
 
     def _append_log(self, actor: str, kind: str, detail: Dict[str, Any]) -> None:
-        self._state.interaction_log.append(
-            {
-                "id": uuid.uuid4().hex[:8],
-                "timestamp": utc_now_iso(),
-                "actor": actor,
-                "kind": kind,
-                "detail": detail,
-            }
-        )
+        entry = {
+            "id": uuid.uuid4().hex[:8],
+            "timestamp": utc_now_iso(),
+            "actor": actor,
+            "kind": kind,
+            "detail": detail,
+        }
+        self._state.interaction_log.append(entry)
         if len(self._state.interaction_log) > 200:
             self._state.interaction_log = self._state.interaction_log[-200:]
+        if self._log_path is not None:
+            try:
+                with open(self._log_path, "a", encoding="utf-8", newline="\n") as f:
+                    f.write(json.dumps(entry, ensure_ascii=False) + "\n")
+            except Exception:
+                pass
 
     def recent_logs(self, limit: int = 40) -> List[Dict[str, Any]]:
         with self._lock:
@@ -389,9 +398,10 @@ def build_ai_prompt(
 
     system_prompt = (
         "You are controlling a real-robot-equivalent 7-DoF Franka Panda arm with parallel gripper through the RUA AI Cockpit.\n"
-        "You can ONLY observe HEAD CAMERA, WRIST CAMERA, WATCHPOINT ROI (pure RGB zoom), REFERENCE ALERT, "
+        "You can ONLY observe HEAD CAMERA, WRIST CAMERA, WATCHPOINT ROI (pure RGB zoom), MANDATORY MENTOR RULES, "
         "and real-robot proprioception (end-effector FK x/y/z in meters, roll/pitch/yaw in degrees, gripper width_mm and load_ratio).\n"
-        "Follow any active ExperienceCard qualitative principles and Human M1 Hint strictly. "
+        "CRITICAL: Before EVERY action, read MANDATORY MENTOR RULES, active_human_hint, corrective_steps, and recent_human_demo strictly and obey them first. "
+        "Prefer unlocked L-C Closed-Loop Macros (F1-F4) whenever they match the active rule.\n"
         "Never assume hidden object coordinates; judge alignment, liquid calm, and grasp contact visually.\n"
         "Respond with a single valid JSON object matching the action_schema below."
     )

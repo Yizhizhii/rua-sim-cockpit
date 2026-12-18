@@ -55,6 +55,33 @@ class ExperienceCompiler:
         self.macro_registry = macro_registry or MacroRegistry()
         self.linter = linter or store.linter
 
+    @staticmethod
+    def _split_hint_clauses(hint_text: str) -> List[str]:
+        import re
+
+        raw_parts = re.split(r"[。；;！!\n]+", (hint_text or "").strip())
+        clauses: List[str] = []
+        for p in raw_parts:
+            c = p.strip(" ，,、")
+            if len(c) >= 4:
+                clauses.append(c)
+        return clauses[:4]
+
+    @staticmethod
+    def _summarize_demo_actions(demo_actions: Optional[List[str]]) -> Optional[str]:
+        if not demo_actions:
+            return None
+        deduped: List[str] = []
+        for act in demo_actions:
+            lbl = str(act or "").strip()
+            if not lbl:
+                continue
+            if not deduped or deduped[-1] != lbl:
+                deduped.append(lbl)
+        if not deduped:
+            return None
+        return "人类示范动作序：" + " -> ".join(deduped[:7])
+
     def _distill_slots(
         self,
         task_name: str,
@@ -65,13 +92,15 @@ class ExperienceCompiler:
         roi_focus_hint: Optional[Dict[str, Any]],
         override_principle: Optional[str] = None,
         override_macro_id: Optional[str] = None,
+        demo_actions: Optional[List[str]] = None,
     ) -> Tuple[IntentScopeSlot, VisualPrecursorSlot, ActionPrincipleSlot, WatchpointROISlot, VerificationOutcomeSlot]:
         hint_clean = self.linter.sanitize_raw_hint(human_hint)
         hint_lower = f"{task_name} {sub_phase} {human_hint}".lower()
 
+        # 1) Determine task-aware visual precursor cues, ROI defaults & macro unlock
         if "water" in hint_lower or "水" in hint_lower or "slosh" in hint_lower or "晃" in hint_lower:
-            summary = override_principle or "保持手腕水平、切小步慢速移动，见液面爬壁即停顿回稳后再推进。"
-            steps = [
+            default_summary = "保持手腕水平、切小步慢速移动，见液面爬壁即停顿回稳后再推进。"
+            default_steps = [
                 "先将手腕保持水平姿态再起步搬运",
                 "切换细步长与慢速模式平稳横移",
                 "若腕部局部窗见液面倾斜晃动，立刻停顿观察待水面回平再继续",
@@ -87,8 +116,8 @@ class ExperienceCompiler:
             rec_speed = "ultra_slow"
             rec_scale = "fine"
         elif "lunch" in hint_lower or "box" in hint_lower or "饭盒" in hint_lower or "盖" in hint_lower or "窄" in hint_lower:
-            summary = override_principle or "先旋转手腕对准饭盒窄边，放低夹爪至盒身下半段居中稳夹，微抬确认不掀盖再搬运。"
-            steps = [
+            default_summary = "先旋转手腕对准饭盒窄边，放低夹爪至盒身下半段居中稳夹，微抬确认不掀盖再搬运。"
+            default_steps = [
                 "通过腕部视角观察饭盒长短边轮廓，旋转手腕使夹爪跨向较窄一侧",
                 "打开夹爪居中对齐盒身，慢速下探至盒盖接缝下方的盒身下半段",
                 "使用稳夹闭合后先微抬停顿观察，确认盒身与盒盖整体随起无滑移",
@@ -104,15 +133,8 @@ class ExperienceCompiler:
             rec_speed = "slow"
             rec_scale = "fine"
         else:
-            # Generic qualitative fallback distilled cleanly from sanitized hint
-            base_summary = override_principle or hint_clean or "保持姿态水平、切小步慢速精准对齐后再稳步执行。"
-            if len(base_summary) > ExperienceLinter.MAX_SUMMARY_CHARS:
-                base_summary = base_summary[: ExperienceLinter.MAX_SUMMARY_CHARS - 1] + "。"
-            if not ExperienceLinter.QUALITATIVE_HINTS.search(base_summary):
-                base_summary = f"慢速小步微调并观察对齐：{base_summary}"
-                base_summary = base_summary[: ExperienceLinter.MAX_SUMMARY_CHARS]
-            summary = base_summary
-            steps = [
+            default_summary = "保持姿态水平、切小步慢速精准对齐后再稳步执行。"
+            default_steps = [
                 "放慢移动速度并切换小步长微调",
                 "依据局部放大窗观察接触与对齐状态后再推进",
                 "异常前兆出现时立即停顿回稳",
@@ -126,6 +148,34 @@ class ExperienceCompiler:
             macro_id = override_macro_id or "gentle_set_down_and_release"
             rec_speed = "slow"
             rec_scale = "fine"
+
+        # 2) PRESERVE real human M1 wording (never silently discard it with boilerplate!)
+        if override_principle:
+            summary = override_principle.strip()
+        elif hint_clean:
+            summary = hint_clean
+            if not ExperienceLinter.QUALITATIVE_HINTS.search(summary):
+                summary = f"慢速小步观察执行：{summary}"
+        else:
+            summary = default_summary
+
+        if len(summary) > ExperienceLinter.MAX_SUMMARY_CHARS:
+            summary = summary[: ExperienceLinter.MAX_SUMMARY_CHARS - 1].rstrip(" ，,；;") + "。"
+
+        # 3) Build corrective_steps prioritizing human's real clauses + qualitative M2 demo trace
+        steps: List[str] = []
+        demo_summary = self._summarize_demo_actions(demo_actions)
+        if demo_summary:
+            steps.append(demo_summary)
+        for cl in self._split_hint_clauses(hint_clean):
+            if cl not in steps:
+                steps.append(cl)
+        for ds in default_steps:
+            if len(steps) >= 4:
+                break
+            if ds not in steps:
+                steps.append(ds)
+        steps = steps[:4]
 
         intent_slot = IntentScopeSlot(
             task_name=task_name,
@@ -177,6 +227,8 @@ class ExperienceCompiler:
         roi_focus_hint: Optional[Dict[str, Any]] = None,
         override_principle: Optional[str] = None,
         override_macro_id: Optional[str] = None,
+        demo_actions: Optional[List[str]] = None,
+        strict_hint_lint: bool = True,
     ) -> CompilationResult:
         """Outcome-gated compilation: only distills & unlocks macro if physical outcome passed."""
         event_id = f"int_{uuid.uuid4().hex[:10]}"
@@ -204,6 +256,31 @@ class ExperienceCompiler:
                 event_id=event_id,
             )
 
+        # Reject raw M1 hints that explicitly contain magic numbers or privileged terms
+        if strict_hint_lint and (human_hint or "").strip():
+            raw_violations = self.linter.lint_text(human_hint, "human_hint")
+            if raw_violations:
+                bad_tokens = ", ".join(sorted({v.matched_text for v in raw_violations}))
+                suggested = self.linter.sanitize_raw_hint(human_hint)
+                self.store.log_intervention(
+                    InterventionEvent(
+                        event_id=event_id,
+                        task_name=task_name,
+                        sub_phase=sub_phase,
+                        level=intervention_level,
+                        hint_text=human_hint,
+                        active_card_id=active_card_id,
+                        camera=camera,
+                        outcome_verified=False,
+                        compiled_card_id=None,
+                    )
+                )
+                return CompilationResult(
+                    accepted=False,
+                    reason=f"Rejected by de-parameterization linter (forbidden literal: {bad_tokens}). Suggested qualitative rewrite: {suggested}",
+                    event_id=event_id,
+                )
+
         # If an existing card was active and still required human intervention, track repeat stats
         if active_card_id:
             self.store.record_card_outcome(active_card_id, human_intervened=True, task_succeeded=True)
@@ -230,6 +307,7 @@ class ExperienceCompiler:
             roi_focus_hint=roi_focus_hint or {"norm_box": crop_meta["norm_box"]},
             override_principle=override_principle,
             override_macro_id=override_macro_id,
+            demo_actions=demo_actions,
         )
         precursor_slot.pair_image_path = pair_filename
 
