@@ -139,6 +139,7 @@ Run the complete 10-episode real-MuJoCo progression verification (strictly blind
 - AI `1280×720` Cockpit Screenshots (`water_carry`): `artifacts/cockpit_water_r1_fail.png`, `artifacts/cockpit_water_r2_takeover.png`, `artifacts/cockpit_water_r3_success.png`, `artifacts/cockpit_water_r4_fuller.png`, `artifacts/cockpit_water_r4_shifted.png`
 - AI `1280×720` Cockpit Screenshots (`lunchbox_grasp`): `artifacts/cockpit_lunchbox_r1_fail.png`, `artifacts/cockpit_lunchbox_r2_takeover.png`, `artifacts/cockpit_lunchbox_r3_success.png`, `artifacts/cockpit_lunchbox_r4_rotated.png`, `artifacts/cockpit_lunchbox_r4_shifted.png`
 - Auto-Cropped `256×256` Pure-RGB Precursor Pairs: `artifacts/precursor_water_carry.png`, `artifacts/precursor_lunchbox_grasp.png`
+- 12-Episode Blind A/B Evaluation Report (In-Domain `fragile_flask_grasp` + Zero-Shot Cross-Object Transfer `fragile_cylinder_grasp`): [`docs/blind_eval_fragile_report.md`](docs/blind_eval_fragile_report.md) & [`docs/blind_eval_fragile_summary.json`](docs/blind_eval_fragile_summary.json)
 
 ---
 
