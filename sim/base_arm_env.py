@@ -29,6 +29,7 @@ from .ik_controller import (
     rpy_to_mat,
     wrap_angle,
 )
+from .visual_assets import build_studio_workbench, register_studio_materials
 
 # ---------------------------------------------------------------------------
 # Strict real-robot observation firewall constants (env_spec.json)
@@ -43,6 +44,7 @@ AI_OBSERVATION_WHITELIST: FrozenSet[str] = frozenset(
         "sim_time_s",
         "phase",
         "head_rgb",
+        "side_rgb",
         "wrist_rgb",
         "ee_pose",
         "joint_positions_rad",
@@ -88,13 +90,13 @@ FORBIDDEN_AI_KEYS: FrozenSet[str] = frozenset(
 )
 
 VALID_PHASES: FrozenSet[str] = frozenset(
-    {"READY", "MOVING", "SETTLING", "HUMAN_TAKEOVER", "ESTOP", "DONE"}
+    {"READY", "MOVING", "SETTLING", "HUMAN_TAKEOVER", "ESTOP", "DONE", "FAILED"}
 )
 
 GRIPPER_MODE_PRESETS: Dict[str, Dict[str, float]] = {
     "open": {"target_width_mm": 80.0, "ctrl_val": 255.0, "force_scale": 1.0},
     "soft_close": {"target_width_mm": 54.0, "ctrl_val": 172.0, "force_scale": 0.35},
-    "firm_close": {"target_width_mm": 40.0, "ctrl_val": 120.0, "force_scale": 0.85},
+    "firm_close": {"target_width_mm": 2.0, "ctrl_val": 6.0, "force_scale": 0.90},
 }
 
 # Panda asset path relative to this file
@@ -199,6 +201,29 @@ class _DedicatedWGLRenderer:
 
         return self._executor.submit(_render).result()
 
+    def render_triple(
+        self,
+        data: mujoco.MjData,
+        cam_a: str = "head_cam",
+        cam_b: str = "side_cam",
+        cam_c: str = "wrist_cam",
+    ) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+        if self._closed:
+            raise RuntimeError("Renderer is closed")
+
+        def _render() -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+            if self._renderer is None:
+                raise RuntimeError("Renderer not bound to a MuJoCo model")
+            self._renderer.update_scene(data, camera=cam_a)
+            img_a = self._renderer.render().copy()
+            self._renderer.update_scene(data, camera=cam_b)
+            img_b = self._renderer.render().copy()
+            self._renderer.update_scene(data, camera=cam_c)
+            img_c = self._renderer.render().copy()
+            return (img_a, img_b, img_c)
+
+        return self._executor.submit(_render).result()
+
     def close(self) -> None:
         if self._closed:
             return
@@ -236,14 +261,18 @@ class SimEnv(ABC):
     GRIPPER_KD: float = 85.0
     GRIPPER_BASE_FORCE_N: float = 100.0
 
-    # Camera configs (env_spec.json)
+    # Camera configs (env_spec.json + low-elevation SIDE camera for exact Z grasp depth)
     HEAD_CAM_POS: Tuple[float, float, float] = (0.96, -0.34, 0.78)
     HEAD_CAM_TARGET: Tuple[float, float, float] = (0.44, 0.02, 0.11)
     HEAD_CAM_FOVY: float = 46.0
 
-    WRIST_CAM_POS: Tuple[float, float, float] = (0.068, 0.0, 0.052)
-    WRIST_CAM_LOOKAT: Tuple[float, float, float] = (0.0, 0.0, 0.122)
-    WRIST_CAM_FOVY: float = 58.0
+    SIDE_CAM_POS: Tuple[float, float, float] = (0.98, 0.02, 0.19)
+    SIDE_CAM_TARGET: Tuple[float, float, float] = (0.44, 0.02, 0.085)
+    SIDE_CAM_FOVY: float = 42.0
+
+    WRIST_CAM_POS: Tuple[float, float, float] = (0.004, 0.0, 0.059)
+    WRIST_CAM_LOOKAT: Tuple[float, float, float] = (0.0, 0.0, 0.22)
+    WRIST_CAM_FOVY: float = 76.0
 
     def __init__(
         self,
@@ -330,100 +359,74 @@ class SimEnv(ABC):
         spec.option.impratio = 4.0
         spec.option.noslip_iterations = 2
 
-        # Visual settings: support offscreen 640x480+ and close-up wrist_cam znear=5mm
+        # Visual settings: high-craft studio quality, 8x MSAA, crisp 4K shadows, close wrist znear
         spec.stat.extent = 1.0
         spec.stat.center = [0.40, 0.0, 0.22]
         spec.visual.global_.offwidth = max(1280, self.render_width)
         spec.visual.global_.offheight = max(720, self.render_height)
         spec.visual.map.znear = 0.005
         spec.visual.map.zfar = 20.0
-        spec.visual.headlight.ambient = [0.22, 0.22, 0.22]
-        spec.visual.headlight.diffuse = [0.28, 0.28, 0.28]
-        spec.visual.headlight.specular = [0.10, 0.10, 0.10]
-        spec.visual.quality.shadowsize = 2048
+        spec.visual.headlight.ambient = [0.22, 0.22, 0.23]
+        spec.visual.headlight.diffuse = [0.22, 0.22, 0.24]
+        spec.visual.headlight.specular = [0.06, 0.06, 0.07]
+        spec.visual.quality.shadowsize = 4096
+        spec.visual.quality.offsamples = 8
+        spec.visual.quality.numslices = 48
+        spec.visual.quality.numstacks = 32
 
-        # Studio skybox & subtle warm matte tabletop texture (high contrast, zero blowout)
+        # Soft architectural studio skybox + procedural PBR/Phong materials
         spec.add_texture(
             name="studio_sky",
             type=mujoco.mjtTexture.mjTEXTURE_SKYBOX,
             builtin=mujoco.mjtBuiltin.mjBUILTIN_GRADIENT,
-            rgb1=[0.78, 0.83, 0.89],
-            rgb2=[0.56, 0.62, 0.70],
+            rgb1=[0.90, 0.91, 0.92],
+            rgb2=[0.74, 0.77, 0.81],
             width=512,
             height=512,
         )
-        spec.add_texture(
-            name="table_tex",
-            type=mujoco.mjtTexture.mjTEXTURE_2D,
-            builtin=mujoco.mjtBuiltin.mjBUILTIN_CHECKER,
-            rgb1=[0.74, 0.70, 0.64],
-            rgb2=[0.69, 0.65, 0.59],
-            width=256,
-            height=256,
-        )
-        mat = spec.add_material(
-            name="table_mat",
-            texrepeat=[12.0, 12.0],
-            texuniform=True,
-            reflectance=0.02,
-            specular=0.06,
-            shininess=0.15,
-            rgba=[1.0, 1.0, 1.0, 1.0],
-        )
-        mat.textures[mujoco.mjtTextureRole.mjTEXROLE_RGB] = "table_tex"
+        register_studio_materials(spec)
 
-        # Balanced 3-point studio lighting (clean shadows, zero overexposure)
+        # Balanced 3-point studio lighting (soft area key + cool architectural fill + warm rim)
         wb = spec.worldbody
         wb.add_light(
             name="key_light",
-            pos=[0.72, -0.58, 1.50],
-            dir=[-0.22, 0.28, -0.93],
-            diffuse=[0.52, 0.50, 0.48],
-            specular=[0.18, 0.18, 0.18],
+            pos=[0.82, -0.68, 1.55],
+            dir=[-0.26, 0.34, -0.90],
+            diffuse=[0.60, 0.58, 0.55],
+            specular=[0.30, 0.29, 0.27],
+            bulbradius=0.18,
+            cutoff=58.0,
+            exponent=3.5,
             castshadow=1,
             type=mujoco.mjtLightType.mjLIGHT_SPOT,
         )
         wb.add_light(
             name="fill_light",
-            pos=[0.30, 0.68, 1.35],
-            dir=[0.06, -0.36, -0.93],
-            diffuse=[0.24, 0.26, 0.30],
-            specular=[0.06, 0.06, 0.06],
+            pos=[0.36, 0.82, 1.35],
+            dir=[0.04, -0.45, -0.89],
+            diffuse=[0.35, 0.38, 0.43],
+            specular=[0.10, 0.11, 0.13],
+            bulbradius=0.26,
+            cutoff=68.0,
+            exponent=2.8,
+            castshadow=0,
+            type=mujoco.mjtLightType.mjLIGHT_SPOT,
+        )
+        wb.add_light(
+            name="rim_light",
+            pos=[-0.24, -0.45, 1.15],
+            dir=[0.42, 0.26, -0.87],
+            diffuse=[0.22, 0.20, 0.18],
+            specular=[0.26, 0.24, 0.20],
+            bulbradius=0.12,
+            cutoff=60.0,
+            exponent=4.0,
             castshadow=0,
             type=mujoco.mjtLightType.mjLIGHT_SPOT,
         )
 
-        # Ground plane beneath table + matte tabletop slab with top surface at z = 0.0
-        wb.add_geom(
-            name="studio_floor",
-            type=mujoco.mjtGeom.mjGEOM_PLANE,
-            pos=[0.0, 0.0, -0.75],
-            size=[4.0, 4.0, 0.05],
-            rgba=[0.78, 0.80, 0.83, 1.0],
-            contype=0,
-            conaffinity=0,
-        )
-        wb.add_geom(
-            name="tabletop",
-            type=mujoco.mjtGeom.mjGEOM_BOX,
-            pos=[0.36, 0.0, -0.025],
-            size=[0.65, 0.62, 0.025],
-            material="table_mat",
-            friction=[0.75, 0.015, 0.002],
-            condim=4,
-            solref=[0.006, 1.0],
-            solimp=[0.95, 0.99, 0.001, 0.5, 2.0],
-        )
-        # Subtle dark table edge trim for realistic laboratory bench aesthetic
-        wb.add_geom(
-            name="table_underframe",
-            type=mujoco.mjtGeom.mjGEOM_BOX,
-            pos=[0.36, 0.0, -0.075],
-            size=[0.62, 0.59, 0.025],
-            rgba=[0.24, 0.26, 0.30, 1.0],
-            contype=0,
-            conaffinity=0,
-        )
+        # Studio workbench: butcher-block oak tabletop (z=0), edge trim, Panda pedestal, backdrop
+        build_studio_workbench(spec)
 
         # Fixed head camera (worldbody)
         head_xyaxes = compute_camera_xyaxes(
@@ -436,6 +439,17 @@ class SimEnv(ABC):
             fovy=self.HEAD_CAM_FOVY,
         )
 
+        # Fixed low-elevation side/front-profile camera (worldbody) for exact Z-depth & lid-seam visibility
+        side_xyaxes = compute_camera_xyaxes(
+            self.SIDE_CAM_POS, self.SIDE_CAM_TARGET, up_hint=(0.0, 0.0, 1.0)
+        )
+        wb.add_camera(
+            name="side_cam",
+            pos=list(self.SIDE_CAM_POS),
+            xyaxes=side_xyaxes,
+            fovy=self.SIDE_CAM_FOVY,
+        )
+
         # Attach invisible TCP site & eye-in-hand wrist_cam onto official Panda 'hand'
         hand = spec.body("hand")
         hand.add_site(
@@ -445,10 +459,10 @@ class SimEnv(ABC):
             rgba=[0.0, 0.0, 0.0, 0.0],
         )
         # In hand frame: +X points away from base, +Y is finger slide axis, +Z points down.
-        # Setting up_hint = (0, 0, -1) puts hand -Y (= world +Y at yaw=0) to screen RIGHT
-        # and world +Z to screen UP, matching head_cam left-to-right semantics.
+        # Near-nadir palm-center view keeps optical center aligned with TCP across all heights;
+        # up_hint = (-1, 0, 0) puts hand -Y (= world +Y at yaw=0) to screen RIGHT and robot base UP.
         wrist_xyaxes = compute_camera_xyaxes(
-            self.WRIST_CAM_POS, self.WRIST_CAM_LOOKAT, up_hint=(0.0, 0.0, -1.0)
+            self.WRIST_CAM_POS, self.WRIST_CAM_LOOKAT, up_hint=(-1.0, 0.0, 0.0)
         )
         hand.add_camera(
             name="wrist_cam",
@@ -843,6 +857,23 @@ class SimEnv(ABC):
                 )
                 return self._build_ai_observation_locked()
 
+            if cmd_type == "task_fail":
+                self._step_count += 1
+                self._hold_current_qpos_locked()
+                self._step_physics_chunk_locked(0.10)
+                self._phase = "FAILED"
+                self._last_receipt = self._make_receipt(
+                    action_id=action_id,
+                    lease_id=str(req_lease_id or "lease-fail"),
+                    owner=owner,
+                    cmd_type="task_fail",
+                    status="TASK_FAILED",
+                    duration_s=0.10,
+                    interrupted=False,
+                    message="Task marked failed; failure experience recorded.",
+                )
+                return self._build_ai_observation_locked()
+
             lease, block_reason = self._lease_mgr.acquire(
                 owner=owner, ttl_s=20.0, requested_lease_id=req_lease_id
             )
@@ -894,10 +925,33 @@ class SimEnv(ABC):
                     self._phase = "ESTOP"
                 elif self._lease_mgr.current_owner.startswith("human"):
                     self._phase = "HUMAN_TAKEOVER"
-                elif self._phase not in ("DONE", "ESTOP", "HUMAN_TAKEOVER"):
+                elif self._phase not in ("DONE", "FAILED", "ESTOP", "HUMAN_TAKEOVER"):
                     self._phase = "READY"
 
             return self._build_ai_observation_locked()
+
+    def render_triple(
+        self,
+        data: mujoco.MjData,
+        cam_a: str = "head_cam",
+        cam_b: str = "side_cam",
+        cam_c: str = "wrist_cam",
+    ) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+        if self._closed:
+            raise RuntimeError("Renderer is closed")
+
+        def _render() -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+            if self._renderer is None:
+                raise RuntimeError("Renderer not bound to a MuJoCo model")
+            self._renderer.update_scene(data, camera=cam_a)
+            img_a = self._renderer.render().copy()
+            self._renderer.update_scene(data, camera=cam_b)
+            img_b = self._renderer.render().copy()
+            self._renderer.update_scene(data, camera=cam_c)
+            img_c = self._renderer.render().copy()
+            return (img_a, img_b, img_c)
+
+        return self._executor.submit(_render).result()
 
     def close(self) -> None:
         with self._sim_lock:
@@ -1109,7 +1163,23 @@ class SimEnv(ABC):
         elif mode == "width_mm":
             w_mm = float(np.clip(float(cmd.get("width_mm", 80.0)), 0.0, 80.0))
             target_ctrl = (w_mm / 80.0) * 255.0
-            force_scale = float(np.clip(float(cmd.get("force_scale", 0.65)), 0.2, 1.0))
+            force_scale = float(np.clip(float(cmd.get("force_scale", 0.72)), 0.2, 1.0))
+        elif mode == "tighten":
+            cur_target_mm = (self._gripper_target_ctrl / 255.0) * 80.0
+            f_q = self.data.qpos[self._finger_qpos_ids]
+            cur_width_mm = float(np.clip((float(f_q[0]) + float(f_q[1])) * 1000.0, 0.0, 80.0))
+            default_step = 8.0 if cur_target_mm > 62.0 else 5.0
+            step_mm = float(np.clip(float(cmd.get("delta_mm", default_step)), 1.0, 15.0))
+            base_mm = min(cur_target_mm, cur_width_mm) if cur_width_mm < 76.0 else cur_target_mm
+            w_mm = float(np.clip(base_mm - step_mm, 2.0, 80.0))
+            target_ctrl = (w_mm / 80.0) * 255.0
+            force_scale = float(np.clip(float(cmd.get("force_scale", 0.72)), 0.2, 1.0))
+        elif mode == "loosen":
+            cur_target_mm = (self._gripper_target_ctrl / 255.0) * 80.0
+            step_mm = float(np.clip(float(cmd.get("delta_mm", 5.0)), 1.0, 15.0))
+            w_mm = float(np.clip(cur_target_mm + step_mm, 2.0, 80.0))
+            target_ctrl = (w_mm / 80.0) * 255.0
+            force_scale = float(np.clip(float(cmd.get("force_scale", 0.72)), 0.2, 1.0))
         else:
             return self._make_receipt(
                 action_id=action_id,
@@ -1305,7 +1375,7 @@ class SimEnv(ABC):
         load_ratio = float(np.clip(act_force / f_lim, 0.0, 1.0))
 
         finger_speed = float(abs(f_v[0]) + abs(f_v[1]))
-        closing_cmd = self._gripper_mode in ("soft_close", "firm_close") or (
+        closing_cmd = self._gripper_mode in ("soft_close", "firm_close", "tighten") or (
             self._gripper_target_ctrl < 245.0
         )
         contact_detected = bool(
@@ -1324,7 +1394,9 @@ class SimEnv(ABC):
     def _build_ai_observation_locked(self) -> Dict[str, Any]:
         """Assemble strictly whitelisted AI observation with runtime firewall assertion."""
         assert self.data is not None
-        head_rgb, wrist_rgb = self._wgl.render_pair(self.data, "head_cam", "wrist_cam")
+        head_rgb, side_rgb, wrist_rgb = self._wgl.render_triple(
+            self.data, "head_cam", "side_cam", "wrist_cam"
+        )
         pos, rot = self._get_ee_pos_rot_locked()
         roll_r, pitch_r, yaw_r = self.tool_frame.site_mat_to_tool_rpy(rot)
         q_arm = [round(float(v), 5) for v in self.data.qpos[self._arm_qpos_ids]]
@@ -1337,6 +1409,7 @@ class SimEnv(ABC):
             "sim_time_s": round(float(self.data.time), 4),
             "phase": self._phase,
             "head_rgb": head_rgb,
+            "side_rgb": side_rgb,
             "wrist_rgb": wrist_rgb,
             "ee_pose": {
                 "x": round(float(pos[0]), 5),

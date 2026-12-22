@@ -398,10 +398,12 @@ def build_ai_prompt(
 
     system_prompt = (
         "You are controlling a real-robot-equivalent 7-DoF Franka Panda arm with parallel gripper through the RUA AI Cockpit.\n"
-        "You can ONLY observe HEAD CAMERA, WRIST CAMERA, WATCHPOINT ROI (pure RGB zoom), MANDATORY MENTOR RULES, "
+        "You simultaneously observe FOUR pure-RGB views: HEAD CAMERA (3/4 workspace), SIDE CAMERA (low-elevation Z-height & lid-seam profile), "
+        "WRIST CAMERA (top-down eye-in-hand centered on gripper TCP), and WATCHPOINT ROI (pure RGB zoom), plus MANDATORY MENTOR RULES "
         "and real-robot proprioception (end-effector FK x/y/z in meters, roll/pitch/yaw in degrees, gripper width_mm and load_ratio).\n"
-        "CRITICAL: Before EVERY action, read MANDATORY MENTOR RULES, active_human_hint, corrective_steps, and recent_human_demo strictly and obey them first. "
-        "Prefer unlocked L-C Closed-Loop Macros (F1-F4) whenever they match the active rule.\n"
+        "CRITICAL: Cross-check ALL camera views together (WRIST for XY centering & yaw, SIDE for exact Z height below lid seam, HEAD for goal tray travel). "
+        "Before EVERY action, read MANDATORY MENTOR RULES, active_human_hint, corrective_steps, and recent_human_demo strictly and obey them first. "
+        "Prefer unlocked L-C Closed-Loop Macros (F1-F5) whenever they match the active rule.\n"
         "Never assume hidden object coordinates; judge alignment, liquid calm, and grasp contact visually.\n"
         "Respond with a single valid JSON object matching the action_schema below."
     )
@@ -411,12 +413,13 @@ def build_ai_prompt(
             {"cmd_type": "move_delta", "dx": "float m", "dy": "float m", "dz": "float m", "frame": "base|tool", "speed_mode": "normal|slow|ultra_slow", "keep_level": "bool"},
             {"cmd_type": "rotate_delta", "droll": "float deg", "dpitch": "float deg", "dyaw": "float deg", "speed_mode": "normal|slow|ultra_slow"},
             {"cmd_type": "keep_level_wrist", "speed_mode": "slow|ultra_slow"},
-            {"cmd_type": "gripper", "mode": "open|soft_close|firm_close|width_mm", "width_mm": "optional float 0..80"},
+            {"cmd_type": "gripper", "mode": "open|soft_close|firm_close|tighten|loosen|width_mm", "width_mm": "optional float 0..80"},
             {"cmd_type": "hold_settle", "duration_s": "float seconds"},
             {"cmd_type": "set_step_scale", "scale": "coarse|medium|fine"},
             {"cmd_type": "set_speed", "speed_mode": "normal|slow|ultra_slow"},
             {"cmd_type": "run_macro", "macro_id": "unlocked L-C macro id", "params": "optional relative dict"},
             {"cmd_type": "task_done"},
+            {"cmd_type": "task_fail"},
             {"cmd_type": "stop"},
         ]
     }
@@ -426,6 +429,7 @@ def build_ai_prompt(
         "panel_image_url": f"{base_url}/v1/ai/panel.jpg",
         "camera_urls": {
             "head": f"{base_url}/v1/ai/camera/head.jpg",
+            "side": f"{base_url}/v1/ai/camera/side.jpg",
             "wrist": f"{base_url}/v1/ai/camera/wrist.jpg",
             "watchpoint_roi": f"{base_url}/v1/ai/camera/roi.jpg",
         },

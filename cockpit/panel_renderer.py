@@ -177,6 +177,7 @@ def render_ai_cockpit_panel(
     experience_context: ExperienceContext,
     watchpoint_roi_spec: Optional[Dict[str, Any]] = None,
     vault_dir: Optional[Path] = None,
+    side_rgb: Optional[np.ndarray] = None,
 ) -> np.ndarray:
     """Render the strictly real-robot-isolated 1280x720 AI Cockpit panel image (RGB uint8)."""
     FirewallSanitizer.assert_ai_payload_clean(sanitized_state, path="panel_state")
@@ -206,16 +207,16 @@ def render_ai_cockpit_panel(
         "ESTOP": ACCENT_RED,
         "E_STOP": ACCENT_RED,
     }.get(badge, ACCENT_CYAN)
-    draw.rounded_rectangle([(350, 7), (520, 35)], radius=12, fill=(badge_col[0] // 4, badge_col[1] // 4, badge_col[2] // 4), outline=badge_col, width=2)
+    draw.rounded_rectangle([(384, 7), (534, 35)], radius=12, fill=(badge_col[0] // 4, badge_col[1] // 4, badge_col[2] // 4), outline=badge_col, width=2)
     bb = draw.textbbox((0, 0), badge, font=f_hdr)
-    draw.text((435 - (bb[2] - bb[0]) // 2, 13), badge, fill=badge_col, font=f_hdr)
+    draw.text((459 - (bb[2] - bb[0]) // 2, 13), badge, fill=badge_col, font=f_hdr)
 
     step_n = int(sanitized_state.get("step_count", 0))
     scale_s = str(lease_snapshot.get("step_scale", "medium")).upper()
     speed_s = str(lease_snapshot.get("speed_mode", "normal")).upper()
     lease_id = lease_snapshot.get("lease_id", 1)
-    meta_txt = f"STEP #{step_n:03d}   |   SCALE: {scale_s}   |   SPEED: {speed_s}   |   LEASE #{lease_id}"
-    draw.text((540, 13), meta_txt, fill=TEXT_PRIMARY, font=f_hdr)
+    meta_txt = f"STEP #{step_n:03d}  |  SCALE: {scale_s}  |  SPEED: {speed_s}  |  LEASE #{lease_id}"
+    draw.text((550, 13), meta_txt, fill=TEXT_PRIMARY, font=f_hdr)
     draw.text((1095, 14), "PURE RGB + FK ONLY", fill=ACCENT_GREEN, font=f_small)
 
     # Determine Watchpoint ROI spec from override or primary active card
@@ -235,32 +236,49 @@ def render_ai_cockpit_panel(
     roi_cam = str(roi_spec.get("camera", "wrist"))
     u0, v0, u1, v1, eff_zoom = resolve_roi_norm_box(roi_spec)
 
-    # ---------------- LEFT COLUMN: HEAD & WRIST CAMERAS (x=10..566) ----------------
-    # HEAD CAMERA (y=50..374)
-    hy = _draw_panel_box(draw, (10, 50, 566, 374), "HEAD CAMERA (RGB)", "REAL-ROBOT VIEW", font_hdr=f_hdr)
-    head_w, head_h = 548, 294
-    head_img = _fit_rgb_image(head_rgb, head_w, head_h, "HEAD CAMERA OFFLINE")
-    if roi_cam == "head":
-        hd = ImageDraw.Draw(head_img)
-        hd.rectangle(
-            [(int(u0 * head_w), int(v0 * head_h)), (int(u1 * head_w), int(v1 * head_h))],
-            outline=ACCENT_GREEN,
-            width=2,
-        )
-    canvas.paste(head_img, (14, hy + 2))
+    # ---------------- LEFT COLUMN: MULTI-VIEW RGB CAMERAS (x=10..566) ----------------
+    # TOP ROW (y=50..290): HEAD CAMERA (left) + SIDE ELEVATION CAMERA (right)
+    if side_rgb is not None:
+        hy = _draw_panel_box(draw, (10, 50, 285, 290), "HEAD CAM (3/4)", "OVERVIEW", font_hdr=f_hdr)
+        head_w, head_h = 267, 210
+        head_img = _fit_rgb_image(head_rgb, head_w, head_h, "HEAD OFFLINE")
+        if roi_cam == "head":
+            hd = ImageDraw.Draw(head_img)
+            hd.rectangle([(int(u0 * head_w), int(v0 * head_h)), (int(u1 * head_w), int(v1 * head_h))], outline=ACCENT_GREEN, width=2)
+        canvas.paste(head_img, (14, hy + 2))
 
-    # WRIST CAMERA (y=382..710)
-    wy = _draw_panel_box(draw, (10, 382, 566, 710), "WRIST CAMERA (EYE-IN-HAND RGB)", "WATCHPOINT SOURCE" if roi_cam == "wrist" else "RGB", font_hdr=f_hdr)
-    wrist_w, wrist_h = 548, 298
-    wrist_img = _fit_rgb_image(wrist_rgb, wrist_w, wrist_h, "WRIST CAMERA OFFLINE")
-    if roi_cam == "wrist":
-        wd = ImageDraw.Draw(wrist_img)
-        wd.rectangle(
-            [(int(u0 * wrist_w), int(v0 * wrist_h)), (int(u1 * wrist_w), int(v1 * wrist_h))],
-            outline=ACCENT_GREEN,
-            width=2,
-        )
-    canvas.paste(wrist_img, (14, wy + 2))
+        sy = _draw_panel_box(draw, (291, 50, 566, 290), "SIDE CAM (Z-DEPTH)", "PROFILE", font_hdr=f_hdr)
+        side_w, side_h = 267, 210
+        side_img = _fit_rgb_image(side_rgb, side_w, side_h, "SIDE OFFLINE")
+        if roi_cam == "side":
+            sd = ImageDraw.Draw(side_img)
+            sd.rectangle([(int(u0 * side_w), int(v0 * side_h)), (int(u1 * side_w), int(v1 * side_h))], outline=ACCENT_GREEN, width=2)
+        canvas.paste(side_img, (295, sy + 2))
+
+        # BOTTOM ROW (y=298..710): LARGE TOP-DOWN WRIST CAMERA
+        wy = _draw_panel_box(draw, (10, 298, 566, 710), "WRIST CAMERA (TOP-DOWN CENTER & YAW)", "WATCHPOINT SOURCE" if roi_cam == "wrist" else "RGB", font_hdr=f_hdr)
+        wrist_w, wrist_h = 548, 382
+        wrist_img = _fit_rgb_image(wrist_rgb, wrist_w, wrist_h, "WRIST CAMERA OFFLINE")
+        if roi_cam == "wrist":
+            wd = ImageDraw.Draw(wrist_img)
+            wd.rectangle([(int(u0 * wrist_w), int(v0 * wrist_h)), (int(u1 * wrist_w), int(v1 * wrist_h))], outline=ACCENT_GREEN, width=2)
+        canvas.paste(wrist_img, (14, wy + 2))
+    else:
+        hy = _draw_panel_box(draw, (10, 50, 566, 374), "HEAD CAMERA (RGB)", "REAL-ROBOT VIEW", font_hdr=f_hdr)
+        head_w, head_h = 548, 294
+        head_img = _fit_rgb_image(head_rgb, head_w, head_h, "HEAD CAMERA OFFLINE")
+        if roi_cam == "head":
+            hd = ImageDraw.Draw(head_img)
+            hd.rectangle([(int(u0 * head_w), int(v0 * head_h)), (int(u1 * head_w), int(v1 * head_h))], outline=ACCENT_GREEN, width=2)
+        canvas.paste(head_img, (14, hy + 2))
+
+        wy = _draw_panel_box(draw, (10, 382, 566, 710), "WRIST CAMERA (EYE-IN-HAND RGB)", "WATCHPOINT SOURCE" if roi_cam == "wrist" else "RGB", font_hdr=f_hdr)
+        wrist_w, wrist_h = 548, 298
+        wrist_img = _fit_rgb_image(wrist_rgb, wrist_w, wrist_h, "WRIST CAMERA OFFLINE")
+        if roi_cam == "wrist":
+            wd = ImageDraw.Draw(wrist_img)
+            wd.rectangle([(int(u0 * wrist_w), int(v0 * wrist_h)), (int(u1 * wrist_w), int(v1 * wrist_h))], outline=ACCENT_GREEN, width=2)
+        canvas.paste(wrist_img, (14, wy + 2))
 
     # ---------------- MIDDLE COLUMN (x=576..918) ----------------
     # 1) WATCHPOINT ROI ZOOM (y=50..314)
@@ -273,7 +291,7 @@ def render_ai_cockpit_panel(
         title_col=ACCENT_GREEN,
         font_hdr=f_hdr,
     )
-    src_rgb = wrist_rgb if roi_cam == "wrist" else head_rgb
+    src_rgb = wrist_rgb if roi_cam == "wrist" else (side_rgb if (roi_cam == "side" and side_rgb is not None) else head_rgb)
     if src_rgb is not None:
         roi_arr, _ = crop_watchpoint_roi(src_rgb, roi_spec=roi_spec, output_size=(332, 232), annotate=True)
         canvas.paste(Image.fromarray(roi_arr, mode="RGB"), (581, ry + 2))
@@ -282,14 +300,37 @@ def render_ai_cockpit_panel(
 
     # 2) MANDATORY MENTOR RULES (y=322..578)
     has_card = primary_card is not None
-    alert_border = ACCENT_AMBER if (has_card or experience_context.active_human_hint or experience_context.recent_human_demo) else BORDER_SUBTLE
+    primary_res = experience_context.retrieved[0] if experience_context.retrieved else None
+    xfer_from = primary_res.transferred_from if primary_res is not None else None
+    is_fail_card = bool(
+        has_card
+        and primary_card is not None
+        and primary_card.intent_scope.condition_tag.startswith("failure_avoidance")
+    )
+    if has_card and is_fail_card:
+        card_tag = f"AVOID · {primary_card.card_id[-8:]}"
+    elif has_card and xfer_from:
+        card_tag = f"XFER<-{xfer_from[:10]}"
+    elif has_card and primary_card is not None:
+        card_tag = primary_card.card_id[:16]
+    else:
+        card_tag = "COLD START (0 CARDS)"
+    alert_border = (
+        ACCENT_RED
+        if is_fail_card
+        else (
+            ACCENT_AMBER
+            if (has_card or experience_context.active_human_hint or experience_context.recent_human_demo)
+            else BORDER_SUBTLE
+        )
+    )
     ay = _draw_panel_box(
         draw,
         (576, 322, 918, 578),
-        "MANDATORY MENTOR RULES",
-        primary_card.card_id[:16] if has_card else "COLD START (0 CARDS)",
+        "AVOID FAILURE LESSON" if is_fail_card else "MANDATORY MENTOR RULES",
+        card_tag,
         border_col=alert_border,
-        title_col=ACCENT_AMBER if (has_card or experience_context.active_human_hint) else TEXT_MUTED,
+        title_col=ACCENT_RED if is_fail_card else (ACCENT_AMBER if (has_card or experience_context.active_human_hint) else TEXT_MUTED),
         font_hdr=f_hdr,
     )
     content_y = ay + 4
@@ -332,7 +373,10 @@ def render_ai_cockpit_panel(
         box_y = content_y + thumb_sz + 6
         box_h = 46 if not experience_context.recent_human_demo else 38
         draw.rounded_rectangle([(584, box_y), (910, min(550, box_y + box_h))], radius=4, fill=(28, 39, 58), outline=ACCENT_AMBER, width=1)
-        for i, ln in enumerate(_wrap_text(draw, primary_card.action_principle.summary, f_small, 314, max_lines=2)):
+        summary_text = primary_card.action_principle.summary
+        if primary_card.source_hint and primary_card.source_hint not in summary_text:
+            summary_text = f"{primary_card.source_hint}｜{summary_text}"
+        for i, ln in enumerate(_wrap_text(draw, summary_text, f_small, 314, max_lines=2)):
             draw.text((590, box_y + 4 + i * 15), ln, fill=(254, 243, 199), font=f_small)
     else:
         draw.text((590, content_y + 16), "No distilled ExperienceCard retrieved yet.", fill=TEXT_MUTED, font=f_body)
@@ -430,40 +474,48 @@ def render_ai_cockpit_panel(
         bx0 = 940 + idx * 108
         _draw_btn(draw, (bx0, spy0 + 16, bx0 + 102, spy0 + 44), lbl, active=(cur_spd == sp_id), accent=ACCENT_GREEN, font_lbl=f_small)
 
-    # 5) Gripper Controls
-    gy0 = spy0 + 54
+    # 5) Gripper Controls (Presets + Fine Loosen/Tighten)
+    gy0 = spy0 + 50
     draw.text((940, gy0), "GRIPPER", fill=TEXT_MUTED, font=f_key)
     for idx, (lbl, hk, acc) in enumerate([("Open", "O", ACCENT_CYAN), ("Soft-Close", "G", ACCENT_AMBER), ("Firm-Close", "F", ACCENT_GREEN)]):
         bx0 = 940 + idx * 108
-        _draw_btn(draw, (bx0, gy0 + 16, bx0 + 102, gy0 + 50), lbl, hk, accent=acc, font_lbl=f_small, font_key=f_key)
+        _draw_btn(draw, (bx0, gy0 + 14, bx0 + 102, gy0 + 44), lbl, hk, accent=acc, font_lbl=f_small, font_key=f_key)
+    _draw_btn(draw, (940, gy0 + 48, 1096, gy0 + 72), "Loosen -  [", None, accent=ACCENT_CYAN, font_lbl=f_small, font_key=f_key)
+    _draw_btn(draw, (1102, gy0 + 48, 1258, gy0 + 72), "Tighten +  ]", None, accent=ACCENT_AMBER, font_lbl=f_small, font_key=f_key)
 
-    # 6) Flow Controls
-    fy0 = gy0 + 60
+    # 6) Flow Controls (includes Task Fail to persist failure lesson!)
+    fy0 = gy0 + 78
     draw.text((940, fy0), "EXECUTION FLOW", fill=TEXT_MUTED, font=f_key)
-    _draw_btn(draw, (940, fy0 + 16, 1068, fy0 + 50), "Wait & Observe", "Space", accent=ACCENT_CYAN, font_lbl=f_small, font_key=f_key)
-    _draw_btn(draw, (1074, fy0 + 16, 1166, fy0 + 50), "Task Done", "Enter", accent=ACCENT_GREEN, font_lbl=f_small, font_key=f_key)
-    _draw_btn(draw, (1172, fy0 + 16, 1258, fy0 + 50), "Cancel", "Esc", accent=ACCENT_RED, font_lbl=f_small, font_key=f_key)
+    _draw_btn(draw, (940, fy0 + 14, 1016, fy0 + 46), "Wait", "Space", accent=ACCENT_CYAN, font_lbl=f_small, font_key=f_key)
+    _draw_btn(draw, (1021, fy0 + 14, 1097, fy0 + 46), "Done", "Enter", accent=ACCENT_GREEN, font_lbl=f_small, font_key=f_key)
+    _draw_btn(draw, (1102, fy0 + 14, 1179, fy0 + 46), "Fail", "Bksp", accent=ACCENT_RED, font_lbl=f_small, font_key=f_key)
+    _draw_btn(draw, (1184, fy0 + 14, 1258, fy0 + 46), "Stop", "Esc", accent=ACCENT_RED, font_lbl=f_small, font_key=f_key)
 
-    # 7) Dynamic L-C Closed-Loop Macros
-    my0 = fy0 + 62
+    # 7) Dynamic L-C Closed-Loop Macros (4 task-prioritized slots)
+    my0 = fy0 + 52
     unlocked_map = {m["macro_id"]: m for m in experience_context.unlocked_macros}
     draw.text((940, my0), f"L-C CLOSED-LOOP MACROS ({len(unlocked_map)} UNLOCKED)", fill=ACCENT_GREEN if unlocked_map else TEXT_MUTED, font=f_key)
 
+    slot3 = (
+        ("controlled_force_grasp", "Force Hold", "F5")
+        if any(tok in task_label.lower() for tok in ("fragile", "cylinder", "flask", "glass"))
+        else ("align_narrow_side_and_low_grasp", "Align & Firm Grasp", "F3")
+    )
     macro_slots = [
         ("level_slow_carry_step", "Level Slow Carry", "F1"),
         ("calm_stabilize_pause", "Calm Stabilize", "F2"),
-        ("align_narrow_side_and_low_grasp", "Narrow Low Grasp", "F3"),
+        slot3,
         ("gentle_set_down_and_release", "Gentle Release", "F4"),
     ]
     for i, (mid, short_lbl, hk) in enumerate(macro_slots):
         row = i // 2
         col = i % 2
         bx0 = 940 + col * 162
-        by0 = my0 + 18 + row * 44
+        by0 = my0 + 16 + row * 40
         is_on = mid in unlocked_map
         _draw_btn(
             draw,
-            (bx0, by0, bx0 + 156, by0 + 38),
+            (bx0, by0, bx0 + 156, by0 + 35),
             short_lbl if is_on else f"[LOCK] {short_lbl[:11]}",
             hk if is_on else "LOCKED",
             active=is_on,
@@ -474,11 +526,10 @@ def render_ai_cockpit_panel(
         )
 
     # 8) Direct JSON Command Box indicator
-    jy0 = my0 + 114
-    draw.rounded_rectangle([(940, jy0), (1258, 700)], radius=5, fill=(13, 19, 31), outline=BORDER_SUBTLE, width=1)
-    draw.text((948, jy0 + 6), "DIRECT JSON API: POST /v1/ai/action", fill=ACCENT_CYAN, font=f_key)
-    draw.text((948, jy0 + 23), '{"cmd_type":"move_delta","dy":0.025,"speed_mode":"slow"}', fill=TEXT_MUTED, font=f_key)
-    draw.text((948, jy0 + 39), '{"cmd_type":"run_macro","macro_id":"level_slow_carry_step"}', fill=TEXT_MUTED, font=f_key)
+    jy0 = my0 + 98
+    draw.rounded_rectangle([(940, jy0), (1258, 702)], radius=5, fill=(13, 19, 31), outline=BORDER_SUBTLE, width=1)
+    draw.text((948, jy0 + 5), "DIRECT JSON API: POST /v1/ai/action", fill=ACCENT_CYAN, font=f_key)
+    draw.text((948, jy0 + 20), '{"cmd_type":"gripper","mode":"tighten"} / {"cmd_type":"task_fail"}', fill=TEXT_MUTED, font=f_key)
 
     return np.asarray(canvas, dtype=np.uint8)
 

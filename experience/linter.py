@@ -196,13 +196,13 @@ class ExperienceLinter:
             violations.extend(self.lint_text(content, fname))
 
         # 3. Validate watchpoint_roi is pure pixel-space metadata
-        if card.watchpoint_roi.camera not in ("head", "wrist"):
+        if card.watchpoint_roi.camera not in ("head", "side", "wrist"):
             violations.append(
                 LintViolation(
                     field_name="watchpoint_roi.camera",
                     rule_id="INVALID_CAMERA",
                     matched_text=str(card.watchpoint_roi.camera),
-                    message="Watchpoint ROI camera must be 'head' or 'wrist'.",
+                    message="Watchpoint ROI camera must be 'head', 'side', or 'wrist'.",
                 )
             )
         if card.watchpoint_roi.norm_box is not None:

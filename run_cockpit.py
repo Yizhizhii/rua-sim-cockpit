@@ -37,7 +37,19 @@ def _make_sim_env(task_name: str, use_mock: bool = False):
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Launch the RUA AI Robotic Cockpit & Experience Server.")
-    parser.add_argument("--task", choices=["water_carry", "lunchbox_grasp"], default="water_carry")
+    parser.add_argument(
+        "--task",
+        choices=[
+            "water_carry",
+            "mallet_grasp",
+            "saucepan_grasp",
+            "fragile_cylinder_grasp",
+            "fragile_flask_grasp",
+            "lunchbox_grasp",
+            "giftbox_grasp",
+        ],
+        default="water_carry",
+    )
     parser.add_argument("--variant", default="standard", help="Task variant (e.g. standard, fuller_cup, shifted_target, rotated_45, shifted_pos)")
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--host", default="127.0.0.1")

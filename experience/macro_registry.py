@@ -48,11 +48,24 @@ def estimate_wrist_foreground_yaw_error_deg(wrist_rgb: Optional[np.ndarray]) -> 
     if arr.ndim != 3 or arr.shape[2] < 3:
         return 0.0
 
-    r, g, b = arr[:, :, 0], arr[:, :, 1], arr[:, :, 2]
-    chroma = np.max(arr[:, :, :3], axis=2) - np.min(arr[:, :, :3], axis=2)
-    # Warm/coral container lid mask resilient to gripper shadow
+    # Focus central 76% of wrist view so black Panda fingers & distant green tray do not skew axis
+    h, w = arr.shape[:2]
+    y0, y1 = int(h * 0.12), int(h * 0.88)
+    x0, x1 = int(w * 0.14), int(w * 0.86)
+    roi = arr[y0:y1, x0:x1]
+    r, g, b = roi[:, :, 0], roi[:, :, 1], roi[:, :, 2]
+    chroma = np.max(roi[:, :, :3], axis=2) - np.min(roi[:, :, :3], axis=2)
+    luma = 0.299 * r + 0.587 * g + 0.114 * b
+
+    # 1) Warm orange/coral box lid or copper accents; 2) Turned wooden handles on dark silicone mat
     warm_mask = (r > 75.0) & ((r - b) > 30.0) & (r > g * 1.28)
-    mask_bool = warm_mask if int(np.sum(warm_mask)) >= 200 else ((chroma > 32.0) & (np.max(arr[:, :, :3], axis=2) > 55.0))
+    wood_on_mat = (r > g + 6.0) & (g > b + 6.0) & (luma > 62.0) & (chroma > 22.0)
+    if int(np.sum(warm_mask)) >= 200:
+        mask_bool = warm_mask
+    elif int(np.sum(wood_on_mat)) >= 180:
+        mask_bool = wood_on_mat
+    else:
+        mask_bool = (chroma > 32.0) & (np.max(roi[:, :, :3], axis=2) > 55.0)
 
     try:
         import cv2
@@ -134,11 +147,11 @@ class MacroRegistry:
             ),
             "align_narrow_side_and_low_grasp": MacroSpec(
                 macro_id="align_narrow_side_and_low_grasp",
-                label="L-C: Align Narrow Side & Low Grasp",
-                short_label="Narrow Low Grasp",
+                label="L-C: Align Handle/Narrow & Low Grasp",
+                short_label="Align & Firm Grasp",
                 hotkey="F3",
-                task_family="lunchbox_grasp",
-                description="Align gripper jaws across narrow silhouette side from wrist RGB, descend to lower body, firm_close with stall check, and micro-lift.",
+                task_family="asymmetric_handle_grasp",
+                description="Align gripper jaws across narrow handle/silhouette from wrist RGB, descend smoothly, firm_close with stall check, and micro-lift.",
                 unlocked=False,
             ),
             "gentle_set_down_and_release": MacroSpec(
@@ -148,6 +161,15 @@ class MacroRegistry:
                 hotkey="F4",
                 task_family="shared",
                 description="Level wrist, slowly lower until gentle support, open smoothly, and retract vertically.",
+                unlocked=False,
+            ),
+            "controlled_force_grasp": MacroSpec(
+                macro_id="controlled_force_grasp",
+                label="L-C: Controlled Force Hold",
+                short_label="Force Hold",
+                hotkey="F5",
+                task_family="fragile_force_grasp",
+                description="Level wrist, soft_close to light contact, incrementally tighten to mid-range load without crushing, settle, and micro-lift slowly.",
                 unlocked=False,
             ),
         }
@@ -313,6 +335,28 @@ class MacroRegistry:
                     "dx": 0.0,
                     "dy": 0.0,
                     "dz": 0.045,
+                    "frame": "base",
+                    "speed_mode": "slow",
+                    "keep_level": True,
+                }
+            )
+            return actions
+
+        if macro_id == "controlled_force_grasp":
+            if abs(roll_deg) > 1.0 or abs(pitch_deg) > 1.0:
+                actions.append({"cmd_type": "keep_level_wrist", "speed_mode": "slow"})
+            actions.append({"cmd_type": "gripper", "mode": "soft_close"})
+            # Progressive gentle tightening into the safe mid-load hold window (generalizes 50-56mm fragile vessels!)
+            n_tight = int(np.clip(int(p.get("tighten_steps", 4)), 1, 5))
+            for _ in range(n_tight):
+                actions.append({"cmd_type": "gripper", "mode": "tighten", "delta_mm": 5.0})
+            actions.append({"cmd_type": "hold_settle", "duration_s": 0.25})
+            actions.append(
+                {
+                    "cmd_type": "move_delta",
+                    "dx": 0.0,
+                    "dy": 0.0,
+                    "dz": 0.025,
                     "frame": "base",
                     "speed_mode": "slow",
                     "keep_level": True,

@@ -20,6 +20,12 @@ import numpy as np
 
 from .base_arm_env import SimEnv
 from .slosh_dynamics import SloshConfig, WaterSloshModel
+from .visual_assets import (
+    add_crafted_round_goal_tray,
+    add_crafted_round_start_coaster,
+    add_hollow_ring_mesh,
+    add_lathe_mesh,
+)
 
 WATER_CARRY_VARIANTS: Dict[str, Dict[str, Any]] = {
     "standard": {
@@ -109,58 +115,24 @@ class WaterCarryEnv(SimEnv):
 
         wb = spec.worldbody
 
-        # 1. Realistic physical start pad (dark slate rubber coaster)
-        wb.add_geom(
-            name="start_pad_outer",
-            type=mujoco.mjtGeom.mjGEOM_CYLINDER,
-            pos=[sx, sy, 0.0008],
-            size=[0.060, 0.0008, 0.0],
-            rgba=[0.16, 0.19, 0.24, 1.0],
-            contype=0,
-            conaffinity=0,
-        )
-        wb.add_geom(
-            name="start_pad_inner",
-            type=mujoco.mjtGeom.mjGEOM_CYLINDER,
-            pos=[sx, sy, 0.0012],
-            size=[0.044, 0.0005, 0.0],
-            rgba=[0.24, 0.28, 0.34, 1.0],
-            contype=0,
-            conaffinity=0,
-        )
+        # 1. Sculpted circular slate-silicone start coaster with steel & brass inlay
+        add_crafted_round_start_coaster(spec, sx, sy, radius=0.062)
 
-        # 2. Realistic physical goal tray (green serving coaster with subtle raised edge)
-        wb.add_geom(
-            name="goal_tray_base",
-            type=mujoco.mjtGeom.mjGEOM_CYLINDER,
-            pos=[gx, gy, 0.0010],
-            size=[tray_r + 0.008, 0.0010, 0.0],
-            rgba=[0.14, 0.56, 0.30, 1.0],
-            contype=0,
-            conaffinity=0,
-        )
-        wb.add_geom(
-            name="goal_tray_inner",
-            type=mujoco.mjtGeom.mjGEOM_CYLINDER,
-            pos=[gx, gy, 0.0016],
-            size=[tray_r - 0.006, 0.0006, 0.0],
-            rgba=[0.24, 0.72, 0.42, 1.0],
-            contype=0,
-            conaffinity=0,
-        )
+        # 2. Sculpted round walnut-rimmed emerald linen goal serving tray
+        add_crafted_round_goal_tray(spec, gx, gy, radius=tray_r)
 
-        # 3. Translucent open cylindrical water cup (origin at bottom center z=0)
+        # 3. Translucent sculpted glass tumbler (origin at bottom center z=0)
         cup = wb.add_body(name="water_cup", pos=[sx, sy, 0.0005])
         cup.add_freejoint(name="water_cup_free")
 
-        # Solid bottom disk (collision + visual)
+        # Solid bottom disk (collision + glass foot)
         cup.add_geom(
             name="cup_bottom_col",
             type=mujoco.mjtGeom.mjGEOM_CYLINDER,
             pos=[0.0, 0.0, 0.0025],
             size=[self.CUP_OUTER_R, 0.0025, 0.0],
             mass=0.045,
-            rgba=[0.90, 0.94, 0.98, 0.92],
+            material="mat_glass_rim",
             friction=[0.85, 0.015, 0.002],
             condim=4,
             solref=[0.005, 1.0],
@@ -197,62 +169,130 @@ class WaterCarryEnv(SimEnv):
                 solimp=[0.95, 0.995, 0.001, 0.5, 2.0],
             )
 
-        # Smooth visual cup exterior: lower base + dark grip band + translucent upper wall
+        # Smooth lathe-revolved glass tumbler exterior + tactile contoured grip sleeve
+        r0 = self.CUP_OUTER_R
+        add_lathe_mesh(
+            spec,
+            "cup_vis_lower_mesh",
+            profile_rz=[
+                (r0 - 0.0018, 0.0002),
+                (r0 + 0.0002, 0.0032),
+                (r0 + 0.0004, 0.012),
+                (r0 + 0.0003, 0.0345),
+            ],
+            segments=56,
+            axis="z",
+            close_bottom=True,
+            close_top=False,
+        )
         cup.add_geom(
             name="cup_vis_lower",
-            type=mujoco.mjtGeom.mjGEOM_CYLINDER,
-            pos=[0.0, 0.0, 0.019],
-            size=[self.CUP_OUTER_R + 0.0002, 0.017, 0.0],
-            rgba=[0.90, 0.93, 0.97, 0.72],
+            type=mujoco.mjtGeom.mjGEOM_MESH,
+            meshname="cup_vis_lower_mesh",
+            material="mat_glass_lower",
             contype=0,
             conaffinity=0,
         )
-        # High-contrast grip band (z = 36..68 mm; Panda TCP grips cleanly at z ~ 62-66 mm)
+        # Tactile contoured dark-slate silicone grip band (z = 34..69 mm)
+        add_lathe_mesh(
+            spec,
+            "cup_vis_grip_mesh",
+            profile_rz=[
+                (r0 + 0.0002, 0.0340),
+                (r0 + 0.0014, 0.0365),
+                (r0 + 0.0011, 0.0410),
+                (r0 + 0.0015, 0.0455),
+                (r0 + 0.0011, 0.0500),
+                (r0 + 0.0015, 0.0545),
+                (r0 + 0.0011, 0.0590),
+                (r0 + 0.0015, 0.0635),
+                (r0 + 0.0013, 0.0675),
+                (r0 + 0.0002, 0.0695),
+            ],
+            segments=56,
+            axis="z",
+            close_bottom=False,
+            close_top=False,
+        )
         cup.add_geom(
             name="cup_vis_grip_band",
-            type=mujoco.mjtGeom.mjGEOM_CYLINDER,
-            pos=[0.0, 0.0, 0.052],
-            size=[self.CUP_OUTER_R + 0.0005, 0.016, 0.0],
-            rgba=[0.22, 0.26, 0.32, 0.95],
+            type=mujoco.mjtGeom.mjGEOM_MESH,
+            meshname="cup_vis_grip_mesh",
+            material="mat_silicone_grip",
             contype=0,
             conaffinity=0,
         )
-        # Translucent upper viewing wall so water tilt & climb is crystal-clear in both cams
-        cup.add_geom(
-            name="cup_vis_upper_glass",
-            type=mujoco.mjtGeom.mjGEOM_CYLINDER,
-            pos=[0.0, 0.0, 0.082],
-            size=[self.CUP_OUTER_R + 0.0002, 0.014, 0.0],
-            rgba=[0.92, 0.96, 1.0, 0.34],
-            contype=0,
-            conaffinity=0,
-        )
-        # Crisp bright cup rim ring (16 thin capsules around top edge so wrist_cam sees rim clearly)
-        for i in range(self.CUP_WALL_SEGS):
-            theta = (2.0 * math.pi * i) / self.CUP_WALL_SEGS
-            rx = mid_r * math.cos(theta)
-            ry = mid_r * math.sin(theta)
-            cz, sz = math.cos(0.5 * theta), math.sin(0.5 * theta)
+        # Subtle twin brushed-steel trim collars bracketing the grip band
+        for tag, zc in (("bot", 0.0342), ("top", 0.0693)):
+            add_hollow_ring_mesh(
+                spec,
+                f"cup_collar_{tag}_mesh",
+                outer_r=r0 + 0.0012,
+                inner_r=r0 - 0.0002,
+                z_bottom=zc - 0.0009,
+                z_top=zc + 0.0009,
+                bevel=0.0003,
+                segments=56,
+            )
             cup.add_geom(
-                name=f"cup_vis_rim_{i:02d}",
-                type=mujoco.mjtGeom.mjGEOM_BOX,
-                pos=[rx, ry, self.CUP_HEIGHT - 0.0012],
-                quat=[cz, 0.0, 0.0, sz],
-                size=[0.0020, seg_half_w * 0.95, 0.0012],
-                rgba=[0.96, 0.98, 1.0, 0.92],
+                name=f"cup_vis_collar_{tag}",
+                type=mujoco.mjtGeom.mjGEOM_MESH,
+                meshname=f"cup_collar_{tag}_mesh",
+                material="mat_brushed_steel",
                 contype=0,
                 conaffinity=0,
             )
+        # Crystal-clear upper glass wall (open cylinder so liquid & slosh shine through)
+        add_lathe_mesh(
+            spec,
+            "cup_vis_upper_mesh",
+            profile_rz=[
+                (r0 + 0.0002, 0.0695),
+                (r0 + 0.0005, 0.0820),
+                (r0 + 0.0010, self.CUP_HEIGHT - 0.0020),
+            ],
+            segments=56,
+            axis="z",
+            close_bottom=False,
+            close_top=False,
+        )
+        cup.add_geom(
+            name="cup_vis_upper_glass",
+            type=mujoco.mjtGeom.mjGEOM_MESH,
+            meshname="cup_vis_upper_mesh",
+            material="mat_glass_upper",
+            contype=0,
+            conaffinity=0,
+        )
+        # Smooth rolled circular glass drinking rim (replaces faceted 16-box rim!)
+        add_hollow_ring_mesh(
+            spec,
+            "cup_vis_lip_mesh",
+            outer_r=r0 + 0.0014,
+            inner_r=self.CUP_INNER_R - 0.0003,
+            z_bottom=self.CUP_HEIGHT - 0.0028,
+            z_top=self.CUP_HEIGHT + 0.0006,
+            bevel=0.0011,
+            segments=56,
+        )
+        cup.add_geom(
+            name="cup_vis_rim",
+            type=mujoco.mjtGeom.mjGEOM_MESH,
+            meshname="cup_vis_lip_mesh",
+            material="mat_glass_rim",
+            contype=0,
+            conaffinity=0,
+        )
 
         # 4. Coupled 2-DoF tilting cobalt-blue liquid surface gimbal inside cup
-        # Static lower water core inside cup (visual only, visible through lower wall)
+        # Static lower water core inside cup (visual only, visible through glass wall)
         core_h = max(0.015, plate_top_z - 0.012)
         cup.add_geom(
             name="water_core_vis",
             type=mujoco.mjtGeom.mjGEOM_CYLINDER,
             pos=[0.0, 0.0, 0.006 + 0.5 * core_h],
             size=[self.CUP_INNER_R - 0.0012, 0.5 * core_h, 0.0],
-            rgba=[0.04, 0.44, 0.88, 0.85],
+            material="mat_water_deep",
             contype=0,
             conaffinity=0,
         )
@@ -292,7 +332,7 @@ class WaterCarryEnv(SimEnv):
             type=mujoco.mjtGeom.mjGEOM_CYLINDER,
             pos=[0.0, 0.0, 0.0],
             size=[self.CUP_INNER_R - 0.0010, 0.0030, 0.0],
-            rgba=[0.05, 0.58, 0.96, 0.92],
+            material="mat_water_deep",
             contype=2,
             conaffinity=4,
             friction=[0.015, 0.002, 0.001],
@@ -305,7 +345,7 @@ class WaterCarryEnv(SimEnv):
             type=mujoco.mjtGeom.mjGEOM_CYLINDER,
             pos=[0.0, 0.0, 0.0026],
             size=[self.CUP_INNER_R - 0.0020, 0.0008, 0.0],
-            rgba=[0.32, 0.84, 1.0, 0.92],
+            material="mat_water_meniscus",
             contype=0,
             conaffinity=0,
         )
@@ -340,18 +380,14 @@ class WaterCarryEnv(SimEnv):
                 pos=[sx + dx, sy + dy, dz],
             )
             dbody.add_freejoint(name=f"water_drop_free_{idx:02d}")
-            # High-contrast cobalt/sapphire blue hues so spilled droplets pop on tabletop
-            rgba = (
-                [0.02, 0.36, 0.94, 1.0]
-                if idx % 3 != 0
-                else [0.08, 0.56, 1.0, 1.0]
-            )
+            # High-contrast glossy cobalt/sapphire blue droplets so spills pop clearly
+            mat_name = "mat_water_drop_a" if idx % 3 != 0 else "mat_water_drop_b"
             dbody.add_geom(
                 name=f"water_drop_geom_{idx:02d}",
                 type=mujoco.mjtGeom.mjGEOM_SPHERE,
                 size=[self.DROPLET_RADIUS, 0.0, 0.0],
                 density=980.0,
-                rgba=rgba,
+                material=mat_name,
                 contype=4,
                 conaffinity=7,
                 friction=[0.02, 0.005, 0.001],

@@ -33,14 +33,16 @@ def _load_crop_font(size: int) -> ImageFont.ImageFont:
 
 # Semantic pure-pixel ROI presets: (u_center, v_center, default_zoom)
 SEMANTIC_ROI_PRESETS: Dict[str, Tuple[float, float, float]] = {
-    "wrist_center": (0.50, 0.56, 2.0),
-    "wrist_rim_top": (0.50, 0.46, 2.0),
-    "wrist_finger_contact": (0.50, 0.58, 2.0),
-    "wrist_lower_center": (0.50, 0.68, 2.0),
+    "wrist_center": (0.50, 0.50, 1.5),
+    "wrist_rim_top": (0.50, 0.50, 1.6),
+    "wrist_finger_contact": (0.50, 0.50, 1.35),
+    "wrist_lower_center": (0.50, 0.56, 1.5),
     "head_center": (0.50, 0.56, 2.0),
     "head_work_zone": (0.48, 0.58, 1.9),
     "head_left_pad": (0.34, 0.62, 2.2),
     "head_right_pad": (0.64, 0.56, 2.2),
+    "side_work_zone": (0.46, 0.56, 1.8),
+    "side_grasp_profile": (0.36, 0.58, 2.0),
 }
 
 
@@ -187,7 +189,13 @@ def compute_rgb_motion_score(prev_rgb: Optional[np.ndarray], curr_rgb: np.ndarra
 
 def _salience_to_heatmap(salience_patch: np.ndarray, out_w: int, out_h: int) -> Image.Image:
     s = salience_patch.astype(np.float32)
-    denom = float(np.percentile(s, 98)) if s.size > 0 else 1.0
+    denom = float(np.percentile(s, 98)) if s.size > 0 else 0.0
+    if denom < 1.5:
+        # Static / zero-diff frame pair: return a clean dark-slate bar instead of blinding flat blue
+        img = Image.new("RGB", (out_w, out_h), (19, 27, 41))
+        d = ImageDraw.Draw(img)
+        d.text((12, max(4, out_h // 2 - 6)), "STATIC FRAME (NO MOTION DIFF)", fill=(148, 163, 184), font=_load_crop_font(11))
+        return img
     norm = np.clip(s / max(denom, 6.0), 0.0, 1.0)
     # Dark blue -> cyan -> amber -> bright red colormap (pure numpy)
     r = np.clip(norm * 2.2 - 0.5, 0.0, 1.0)

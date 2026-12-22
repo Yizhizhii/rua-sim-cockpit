@@ -71,6 +71,8 @@
     frameTick += 1;
     const t = `${Date.now()}_${frameTick}`;
     document.getElementById("img-head").src = `/v1/ai/camera/head.jpg?t=${t}`;
+    const sideImg = document.getElementById("img-side");
+    if (sideImg) sideImg.src = `/v1/ai/camera/side.jpg?t=${t}`;
     document.getElementById("img-wrist").src = `/v1/ai/camera/wrist.jpg?t=${t}`;
     document.getElementById("img-roi").src = `/v1/ai/camera/roi.jpg?t=${t}`;
   }
@@ -110,11 +112,13 @@
     const wpZoom = Number(wp.zoom || 2.5).toFixed(1);
     document.getElementById("roi-meta-tag").textContent = `${wpCam.toUpperCase()} ${wpZoom}x`;
     const headBox = document.getElementById("roi-box-head");
+    const sideBox = document.getElementById("roi-box-side");
     const wristBox = document.getElementById("roi-box-wrist");
     headBox.classList.add("hidden");
+    if (sideBox) sideBox.classList.add("hidden");
     wristBox.classList.add("hidden");
     if (Array.isArray(wp.norm_box) && wp.norm_box.length === 4) {
-      const targetOverlay = wpCam === "head" ? headBox : wristBox;
+      const targetOverlay = wpCam === "head" ? headBox : (wpCam === "side" && sideBox ? sideBox : wristBox);
       const [u0, v0, u1, v1] = wp.norm_box;
       targetOverlay.style.left = `${u0 * 100}%`;
       targetOverlay.style.top = `${v0 * 100}%`;
@@ -129,11 +133,46 @@
     const precImg = document.getElementById("img-precursor");
     const precPh = document.getElementById("precursor-placeholder");
     const stepsList = document.getElementById("alert-steps-list");
+    const recStrip = document.getElementById("alert-rec-strip");
+    const secRule = document.getElementById("alert-secondary-rule");
     if (primary) {
-      document.getElementById("alert-card-id").textContent = primary.card_id;
+      const spdTag = (primary.recommended_speed || "slow").toUpperCase();
+      const sclTag = (primary.recommended_step_scale || "fine").toUpperCase();
+      const isFailAvoid = Boolean(primary.is_failure_avoidance || String(primary.condition_tag || "").startsWith("failure_avoidance"));
+      const xferTag = primary.transferred_from ? ` · TRANSFER ← ${primary.transferred_from}` : "";
+      const avoidBadge = isFailAvoid ? "⚠ AVOID · " : "";
+      document.getElementById("alert-card-id").textContent = `${avoidBadge}${primary.card_id.slice(-8)}${xferTag}`;
+      if (recStrip) {
+        const macrosList = state.macros || [];
+        const matchedMacro = macrosList.find((m) => m.macro_id === primary.unlocked_macro_id && m.unlocked);
+        const macroPart = matchedMacro
+          ? ` · MACRO: ${matchedMacro.hotkey} (${matchedMacro.short_label})`
+          : "";
+        const curTask = (p.task_name || primary.task_name || "").toLowerCase();
+        const condTag = String(primary.condition_tag || "").toLowerCase();
+        let gripPart = "";
+        if (condTag.includes("crush")) {
+          gripPart = " · AVOID: EXCESS FORCE (NO FIRM!)";
+        } else if (condTag.includes("slip")) {
+          gripPart = " · FIX: INCREASE GRIP FORCE (+TIGHTEN)";
+        } else if (/(fragile|cylinder|flask|glass)/.test(curTask)) {
+          gripPart = " · GRIP: PROGRESSIVE MID-FORCE";
+        } else if (/(box|mallet|saucepan|pot|hammer)/.test(curTask)) {
+          gripPart = " · GRIP: FIRM(F)";
+        }
+        const xferPrefix = primary.transferred_from ? `[TRANSFER←${primary.transferred_from}] ` : "";
+        const avoidPrefix = isFailAvoid ? "[FAIL AVOIDANCE] " : "";
+        recStrip.textContent = `${avoidPrefix}${xferPrefix}REQ: SPEED=${spdTag} · STEP=${sclTag}${gripPart}${macroPart}`;
+        recStrip.classList.toggle("rec-fail-avoid", isFailAvoid);
+        recStrip.classList.remove("hidden");
+      }
       document.getElementById("alert-normal-cue").textContent = primary.visual_precursor.normal_cue;
       document.getElementById("alert-precursor-cue").textContent = primary.visual_precursor.precursor_cue;
-      document.getElementById("alert-principle-box").textContent = primary.principle_summary;
+      let summaryText = primary.principle_summary || "";
+      if (primary.source_hint && !summaryText.includes(primary.source_hint)) {
+        summaryText = `【指导】${primary.source_hint}｜${summaryText}`;
+      }
+      document.getElementById("alert-principle-box").textContent = summaryText;
       if (primary.visual_precursor.pair_image_path) {
         precImg.src = `/v1/vault/${primary.visual_precursor.pair_image_path}`;
         precImg.classList.remove("hidden");
@@ -151,6 +190,16 @@
       } else if (stepsList) {
         stepsList.classList.add("hidden");
       }
+      if (secRule) {
+        if (cards.length > 1) {
+          const second = cards[1];
+          const secPrefix = second.is_failure_avoidance ? "⚠ ALSO AVOID: " : "+ RULE 2: ";
+          secRule.textContent = `${secPrefix}${second.principle_summary || ""}`;
+          secRule.classList.remove("hidden");
+        } else {
+          secRule.classList.add("hidden");
+        }
+      }
     } else {
       document.getElementById("alert-card-id").textContent = "COLD START (0 CARDS)";
       document.getElementById("alert-normal-cue").textContent = "No active ExperienceCard retrieved yet.";
@@ -159,6 +208,11 @@
       precImg.classList.add("hidden");
       precPh.classList.remove("hidden");
       if (stepsList) stepsList.classList.add("hidden");
+      if (recStrip) {
+        recStrip.classList.remove("rec-fail-avoid");
+        recStrip.classList.add("hidden");
+      }
+      if (secRule) secRule.classList.add("hidden");
     }
 
     const hintBanner = document.getElementById("active-hint-banner");
@@ -207,7 +261,7 @@
     grid.innerHTML = "";
     macros.forEach((m) => {
       const btn = document.createElement("button");
-      btn.className = "act-btn" + (m.unlocked ? " macro-unlocked" : "");
+      btn.className = "act-btn btn-mini" + (m.unlocked ? " macro-unlocked" : "");
       btn.disabled = !m.unlocked;
       btn.title = m.description;
       btn.innerHTML = `<span>${m.unlocked ? m.short_label : "[LOCK] " + m.short_label}</span><kbd>${m.hotkey}</kbd>`;
@@ -292,7 +346,7 @@
     const step = STEP_METERS[scale] || 0.025;
     const rstep = ROT_DEG[scale] || 8.0;
 
-    if (["F1", "F2", "F3", "F4"].includes(kUpper)) {
+    if (["F1", "F2", "F3", "F4", "F5"].includes(kUpper)) {
       ev.preventDefault();
       const macros = (latestState && latestState.macros) || [];
       const match = macros.find((m) => String(m.hotkey || "").toUpperCase() === kUpper && m.unlocked);
@@ -308,11 +362,17 @@
     if (k === "o") return submitCockpitAction({ type: "gripper", mode: "open" }, "hotkey", "O");
     if (k === "g") return submitCockpitAction({ type: "gripper", mode: "soft_close" }, "hotkey", "G");
     if (k === "f") return submitCockpitAction({ type: "gripper", mode: "firm_close" }, "hotkey", "F");
+    if (ev.key === "[") return submitCockpitAction({ type: "gripper", mode: "loosen" }, "hotkey", "[");
+    if (ev.key === "]") return submitCockpitAction({ type: "gripper", mode: "tighten" }, "hotkey", "]");
     if (ev.code === "Space") {
       ev.preventDefault();
       return submitCockpitAction({ type: "wait_observe", duration_sec: 0.35 }, "hotkey", "Space");
     }
     if (ev.key === "Enter") return submitCockpitAction({ type: "task_done" }, "hotkey", "Enter");
+    if (ev.key === "Backspace") {
+      ev.preventDefault();
+      return submitCockpitAction({ type: "task_fail" }, "hotkey", "Backspace");
+    }
     if (ev.key === "Escape") return submitCockpitAction({ type: "cancel_stop" }, "hotkey", "Esc");
 
     if (["w", "s", "a", "d", "q", "e"].includes(k)) {
@@ -376,10 +436,50 @@
           const dag = await dagResp.json();
           const tree = document.getElementById("mentor-dag-tree");
           tree.innerHTML = "";
-          (dag.cards || []).forEach((c) => {
+          const cardsList = dag.cards || [];
+          if (cardsList.length === 0) {
+            const emptyDiv = document.createElement("div");
+            emptyDiv.className = "dag-empty";
+            emptyDiv.textContent = "No compiled ExperienceCards yet (cold start).";
+            tree.appendChild(emptyDiv);
+          }
+          cardsList.forEach((c) => {
             const div = document.createElement("div");
             div.className = `dag-item ${c.status}`;
-            div.innerHTML = `<strong>${c.card_id}</strong> [${c.status}] (${c.intent_scope.condition_tag})<br/>${c.action_principle.summary}<br/><span style="color:#94a3b8">hits:${c.hit_count} repeats:${c.repeat_intervention_count} macro:${c.action_principle.unlocked_macro_id || "-"}</span>`;
+
+            const hdr = document.createElement("div");
+            hdr.className = "dag-item-hdr";
+            const titleEl = document.createElement("span");
+            const isFail = String(c.intent_scope.condition_tag || "").startsWith("failure_avoidance");
+            const strong = document.createElement("strong");
+            strong.textContent = (isFail ? "⚠ AVOID · " : "") + c.card_id;
+            if (isFail) strong.style.color = "#fca5a5";
+            titleEl.appendChild(strong);
+            titleEl.appendChild(
+              document.createTextNode(` [${c.intent_scope.task_name} · ${c.status}] (${c.intent_scope.condition_tag})`)
+            );
+            const delBtn = document.createElement("button");
+            delBtn.type = "button";
+            delBtn.className = "btn-del-card";
+            delBtn.dataset.delCard = c.card_id;
+            delBtn.textContent = "Delete";
+            hdr.appendChild(titleEl);
+            hdr.appendChild(delBtn);
+            div.appendChild(hdr);
+
+            const bodyEl = document.createElement("div");
+            let summaryText = c.action_principle.summary || "";
+            if (c.source_hint && !summaryText.includes(c.source_hint)) {
+              summaryText = `【指导】${c.source_hint}｜${summaryText}`;
+            }
+            bodyEl.textContent = summaryText;
+            div.appendChild(bodyEl);
+
+            const metaEl = document.createElement("div");
+            metaEl.style.color = "#94a3b8";
+            metaEl.textContent = `hits:${c.hit_count} repeats:${c.repeat_intervention_count} macro:${c.action_principle.unlocked_macro_id || "-"}`;
+            div.appendChild(metaEl);
+
             tree.appendChild(div);
           });
           const logEl = document.getElementById("mentor-int-log");
@@ -438,6 +538,30 @@
       showCompileFeedback(res.data && res.data.compiled, null);
       refreshMentorExperience();
     });
+
+    const clearHintBtn = document.getElementById("btn-m1-clear");
+    if (clearHintBtn) {
+      clearHintBtn.addEventListener("click", async () => {
+        document.getElementById("m1-hint-input").value = "";
+        await postJson("/v1/human/hint", { hint_text: "", compile_now: false });
+        showCompileFeedback(null, "✓ Live M1 Hint cleared.");
+        refreshMentorExperience();
+      });
+    }
+
+    const recordFailBtn = document.getElementById("btn-record-task-fail");
+    if (recordFailBtn) {
+      recordFailBtn.addEventListener("click", async () => {
+        const failInput = document.getElementById("fail-reason-input");
+        const text = failInput ? failInput.value.trim() : "";
+        const res = await postJson("/v1/human/task_fail", { reason: text, camera: "wrist" });
+        if (failInput && res.data && res.data.compiled && res.data.compiled.accepted) {
+          failInput.value = "";
+        }
+        showCompileFeedback(res.data && res.data.compiled, null);
+        refreshMentorExperience();
+      });
+    }
 
     document.getElementById("btn-m2-takeover").addEventListener("click", async () => {
       await postJson("/v1/human/takeover", { level: "M2" });
@@ -505,12 +629,18 @@
       refreshMentorExperience();
     });
 
+    const PRESET_ZOOMS = {
+      wrist_finger_contact: 1.35,
+      wrist_rim_top: 1.6,
+      side_work_zone: 1.8,
+      head_work_zone: 1.9,
+    };
     document.querySelectorAll(".wp-preset").forEach((btn) => {
       btn.addEventListener("click", async () => {
         await postJson("/v1/human/watchpoint", {
           camera: btn.dataset.cam,
           region_preset: btn.dataset.preset,
-          zoom: 2.8,
+          zoom: PRESET_ZOOMS[btn.dataset.preset] || 2.0,
         });
       });
     });
@@ -539,6 +669,75 @@
         });
       });
     });
+
+    function showDagStatus(ok, message) {
+      const box = document.getElementById("mentor-dag-status");
+      if (!box) return;
+      box.classList.remove("hidden", "status-ok", "status-err");
+      box.classList.add(ok ? "status-ok" : "status-err");
+      box.textContent = message;
+    }
+
+    const dagTreeEl = document.getElementById("mentor-dag-tree");
+    if (dagTreeEl) {
+      dagTreeEl.addEventListener("click", async (ev) => {
+        const btn = ev.target && ev.target.closest ? ev.target.closest("[data-del-card]") : null;
+        if (!btn) return;
+        const cardId = btn.dataset.delCard;
+        if (!cardId) return;
+        btn.disabled = true;
+        try {
+          const resp = await fetch(`/v1/human/experience/cards/${encodeURIComponent(cardId)}`, { method: "DELETE" });
+          const data = await resp.json();
+          if (resp.ok) {
+            if (data && data.state) {
+              applyAiState(data.state);
+              refreshCameraImages();
+            }
+            showDagStatus(true, `✓ Deleted ${cardId} (SQLite + JSON + embeddings synced).`);
+            refreshMentorExperience();
+          } else {
+            showDagStatus(false, `✗ Failed to delete ${cardId}: ${(data && data.detail) || resp.status}`);
+          }
+        } catch (err) {
+          showDagStatus(false, `✗ Delete error: ${err.message}`);
+        }
+      });
+    }
+
+    const clearTaskBtn = document.getElementById("btn-clear-task-cards");
+    if (clearTaskBtn) {
+      clearTaskBtn.addEventListener("click", async () => {
+        const curTask =
+          (latestState && latestState.proprioception && latestState.proprioception.task_name) ||
+          document.getElementById("sel-task").value;
+        const res = await postJson("/v1/human/experience/clear", {
+          task_name: curTask,
+          clear_hint: true,
+          clear_interventions: false,
+        });
+        const cnt = (res.data && res.data.result && res.data.result.deleted_count) || 0;
+        showDagStatus(true, `✓ Cleared ${cnt} card(s) for task "${curTask}" (HIL buffer preserved).`);
+        refreshMentorExperience();
+      });
+    }
+
+    const clearAllBtn = document.getElementById("btn-clear-all-cards");
+    if (clearAllBtn) {
+      clearAllBtn.addEventListener("click", async () => {
+        if (!window.confirm("Clear ALL ExperienceCards across all tasks? (HIL replay buffer will be preserved)")) {
+          return;
+        }
+        const res = await postJson("/v1/human/experience/clear", {
+          task_name: null,
+          clear_hint: true,
+          clear_interventions: false,
+        });
+        const cnt = (res.data && res.data.result && res.data.result.deleted_count) || 0;
+        showDagStatus(true, `✓ Cleared all ${cnt} ExperienceCard(s) across all tasks.`);
+        refreshMentorExperience();
+      });
+    }
 
     refreshMentorExperience();
     setInterval(refreshMentorExperience, 2500);

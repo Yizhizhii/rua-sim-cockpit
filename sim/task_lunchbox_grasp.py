@@ -30,22 +30,28 @@ from .ik_controller import mat_to_rpy
 
 LUNCHBOX_VARIANTS: Dict[str, Dict[str, Any]] = {
     "standard": {
-        "start_xy_m": (0.44, -0.16),
-        "initial_yaw_deg": 32.0,
-        "goal_xy_m": (0.44, 0.20),
-        "target_tray_half_extents_m": (0.095, 0.095),
+        "start_xy_m": (0.42, -0.18),
+        "initial_yaw_deg": 52.0,
+        "goal_xy_m": (0.45, 0.21),
+        "target_tray_half_extents_m": (0.082, 0.082),
+        "arm_init_pos_m": (0.35, -0.11, 0.255),
+        "arm_init_rpy_deg": (4.0, -5.0, -14.0),
     },
     "rotated_45": {
-        "start_xy_m": (0.44, -0.16),
-        "initial_yaw_deg": -48.0,
-        "goal_xy_m": (0.44, 0.20),
-        "target_tray_half_extents_m": (0.095, 0.095),
+        "start_xy_m": (0.45, -0.17),
+        "initial_yaw_deg": -56.0,
+        "goal_xy_m": (0.43, 0.20),
+        "target_tray_half_extents_m": (0.082, 0.082),
+        "arm_init_pos_m": (0.52, -0.10, 0.255),
+        "arm_init_rpy_deg": (-4.0, 5.0, 18.0),
     },
     "shifted_pos": {
-        "start_xy_m": (0.50, -0.12),
-        "initial_yaw_deg": 38.0,
-        "goal_xy_m": (0.42, 0.22),
-        "target_tray_half_extents_m": (0.095, 0.095),
+        "start_xy_m": (0.50, -0.13),
+        "initial_yaw_deg": 48.0,
+        "goal_xy_m": (0.41, 0.22),
+        "target_tray_half_extents_m": (0.082, 0.082),
+        "arm_init_pos_m": (0.42, -0.20, 0.255),
+        "arm_init_rpy_deg": (3.0, 4.0, -16.0),
     },
 }
 
@@ -66,18 +72,18 @@ class LunchboxGraspEnv(SimEnv):
         "right, and set it down."
     )
 
-    # Box body dimensions (m)
-    BOX_LEN: float = 0.145
-    BOX_WID: float = 0.066
+    # Box body dimensions (m) — longer lever arm, realistic loaded weight & 6mm/side jaw clearance
+    BOX_LEN: float = 0.160
+    BOX_WID: float = 0.068
     BOX_HGT: float = 0.052
-    BOX_MASS: float = 0.24
+    BOX_MASS: float = 0.42
 
-    # Separable lid dimensions (m)
-    LID_LEN: float = 0.149
-    LID_WID: float = 0.070
+    # Separable lid dimensions (m) — shallower skirt & lighter lid punish shallow/jerky grasps
+    LID_LEN: float = 0.164
+    LID_WID: float = 0.072
     LID_HGT: float = 0.014
-    LID_LIP_DEPTH: float = 0.004
-    LID_MASS: float = 0.045
+    LID_LIP_DEPTH: float = 0.0025
+    LID_MASS: float = 0.036
 
     def __init__(
         self,
@@ -177,8 +183,9 @@ class LunchboxGraspEnv(SimEnv):
             size=[hx, hy, hz],
             mass=self.BOX_MASS,
             rgba=[0.95, 0.92, 0.84, 1.0],
-            friction=[1.10, 0.025, 0.005],
-            condim=4,
+            friction=[0.24, 0.0005, 0.0002],
+            condim=3,
+            priority=1,
             solref=[0.005, 1.0],
             solimp=[0.95, 0.995, 0.001, 0.5, 2.0],
         )
@@ -223,7 +230,7 @@ class LunchboxGraspEnv(SimEnv):
             size=[lhx, lhy, lhz],
             mass=self.LID_MASS * 0.78,
             rgba=[0.92, 0.32, 0.18, 1.0],
-            friction=[0.42, 0.012, 0.002],
+            friction=[0.30, 0.004, 0.001],
             condim=4,
             solref=[0.006, 1.0],
             solimp=[0.92, 0.99, 0.001, 0.5, 2.0],
@@ -345,11 +352,24 @@ class LunchboxGraspEnv(SimEnv):
         ]
         self.data.qvel[self._lid_dof_adr : self._lid_dof_adr + 6] = 0.0
 
-        # Position Panda gripper open & UNROTATED (yaw=0 deg) directly above the
-        # lunchbox so the AI/human clearly sees the angular mismatch in wrist_cam
+        # Start Panda arm at a realistic non-ideal hover pose offset from the box (~10 cm in XY,
+        # higher Z, mild wrist tilt & opposite yaw) so true visual servoing & alignment are required.
+        arm_pos = tuple(vcfg.get("arm_init_pos_m", (sx - 0.07, sy + 0.07, 0.255)))
+        arm_rpy = tuple(vcfg.get("arm_init_rpy_deg", (4.0, -5.0, -14.0)))
+        if self._seed > 0:
+            arm_pos = (
+                float(arm_pos[0] + rng.uniform(-0.015, 0.015)),
+                float(arm_pos[1] + rng.uniform(-0.015, 0.015)),
+                float(arm_pos[2] + rng.uniform(-0.01, 0.01)),
+            )
+            arm_rpy = (
+                float(arm_rpy[0] + rng.uniform(-2.0, 2.0)),
+                float(arm_rpy[1] + rng.uniform(-2.0, 2.0)),
+                float(arm_rpy[2] + rng.uniform(-5.0, 5.0)),
+            )
         self._set_arm_to_pose_instant_locked(
-            target_pos=(sx, sy, 0.195),
-            target_rpy_deg=(0.0, 0.0, 0.0),
+            target_pos=arm_pos,
+            target_rpy_deg=arm_rpy,
             gripper_width_mm=80.0,
         )
 
@@ -415,12 +435,12 @@ class LunchboxGraspEnv(SimEnv):
         grasp_z_offset_mm = float((ee_pos[2] - (box_pos[2] + 0.5 * self.BOX_HGT)) * 1000.0)
 
         grip = self._read_gripper_proprio_locked()
-        box_in_target_zone = xy_dist <= 0.055
+        box_in_target_zone = xy_dist <= 0.048
         box_on_table = float(box_pos[2]) <= 0.012
         gripper_released = grip["width_mm"] >= 70.0 or not grip["contact_detected"]
         box_dropped_or_tipped = bool(
-            box_tilt_deg > 18.0
-            or (self._ever_box_tipped and box_tilt_deg > 10.0)
+            box_tilt_deg > 16.0
+            or (self._ever_box_tipped and box_tilt_deg > 8.0)
         )
 
         failure_reasons: List[str] = []
@@ -438,7 +458,7 @@ class LunchboxGraspEnv(SimEnv):
             and lid_separation_mm <= 15.0
             and not lid_detached
             and not lid_only_lifted
-            and box_tilt_deg <= 10.0
+            and box_tilt_deg <= 8.0
             and box_on_table
             and gripper_released
         )

@@ -7,8 +7,57 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Literal, Optional
 
 CardStatus = Literal["active", "deprecated", "split"]
-CameraName = Literal["head", "wrist"]
-InterventionLevel = Literal["M0", "M1", "M2", "M3", "M4"]
+CameraName = Literal["head", "side", "wrist"]
+InterventionLevel = Literal["M0", "M1", "M2", "M3", "M4", "FAIL"]
+
+# Task-family grouping enabling zero-hardcode cross-task ExperienceCard transfer
+# across physically related manipulation tasks while preventing unrelated leakage.
+TASK_FAMILY_MAP: Dict[str, str] = {
+    "water_carry": "liquid_carry",
+    "mallet_grasp": "asymmetric_handle_grasp",
+    "saucepan_grasp": "asymmetric_handle_grasp",
+    "fragile_cylinder_grasp": "fragile_force_grasp",
+    "fragile_flask_grasp": "fragile_force_grasp",
+    "lunchbox_grasp": "lidded_box_grasp",
+    "giftbox_grasp": "lidded_box_grasp",
+}
+
+
+def get_task_family(task_name: Optional[str]) -> str:
+    """Resolve the semantic manipulation family for cross-task experience generalization."""
+    key = (task_name or "").strip().lower()
+    if key in TASK_FAMILY_MAP:
+        return TASK_FAMILY_MAP[key]
+    if any(tok in key for tok in ("water", "cup", "liquid", "pour")):
+        return "liquid_carry"
+    if any(tok in key for tok in ("fragile", "porcelain", "cylinder", "flask", "vial", "beaker", "glass", "delicate", "egg")):
+        return "fragile_force_grasp"
+    if any(tok in key for tok in ("mallet", "hammer", "saucepan", "pot", "pan", "handle")):
+        return "asymmetric_handle_grasp"
+    if any(tok in key for tok in ("box", "parcel", "container", "bento", "gift")):
+        return "lidded_box_grasp"
+    return key or "general"
+
+# Control/lease runtime badges that should NOT fragment semantic sub_phase scoping.
+TRANSIENT_CONTROL_PHASES = {
+    "",
+    "ready",
+    "moving",
+    "human_takeover",
+    "estop",
+    "e_stop",
+    "done",
+    "failed",
+    "idle",
+}
+
+
+def normalize_semantic_sub_phase(sub_phase: Optional[str]) -> str:
+    """Map transient lease/runtime status badges to a shared semantic execution phase."""
+    cleaned = (sub_phase or "").strip()
+    if cleaned.lower() in TRANSIENT_CONTROL_PHASES:
+        return "execution"
+    return cleaned
 
 
 def utc_now_iso() -> str:
@@ -155,15 +204,19 @@ class RetrievalResult:
     text_sim: float
     condition_bonus: float
     reliability_weight: float
+    transferred_from: Optional[str] = None
 
     def to_ai_safe_dict(self) -> Dict[str, Any]:
         return {
             "card_id": self.card.card_id,
             "task_name": self.card.intent_scope.task_name,
+            "transferred_from": self.transferred_from,
             "sub_phase": self.card.intent_scope.sub_phase,
             "condition_tag": self.card.intent_scope.condition_tag,
+            "is_failure_avoidance": self.card.intent_scope.condition_tag.startswith("failure_avoidance"),
             "status": self.card.status,
             "score": round(self.score, 4),
+            "source_hint": self.card.source_hint,
             "principle_summary": self.card.action_principle.summary,
             "corrective_steps": list(self.card.action_principle.corrective_steps),
             "recommended_speed": self.card.action_principle.recommended_speed,

@@ -18,7 +18,7 @@ import numpy as np
 from PIL import Image
 
 from experience.linter import ExperienceLinter
-from experience.schema import ExperienceCard, InterventionEvent, utc_now_iso
+from experience.schema import ExperienceCard, InterventionEvent, normalize_semantic_sub_phase, utc_now_iso
 
 IMAGE_EMBED_DIM = 128
 TEXT_EMBED_DIM = 256
@@ -337,10 +337,12 @@ class ExperienceStore:
         if not lint_res.passed:
             raise ValueError(f"ExperienceCard rejected by de-parameterization linter:\n{lint_res.summary()}")
 
+        target_phase = normalize_semantic_sub_phase(card.intent_scope.sub_phase)
         existing_active = [
             c
             for c in self.list_cards(task_name=card.intent_scope.task_name, include_inactive=False)
-            if c.intent_scope.sub_phase == card.intent_scope.sub_phase and c.card_id != card.card_id
+            if normalize_semantic_sub_phase(c.intent_scope.sub_phase) == target_phase
+            and c.card_id != card.card_id
         ]
 
         # Case 1: Existing active card with same condition_tag -> check conflict
@@ -348,8 +350,14 @@ class ExperienceStore:
         if same_cond:
             prev = same_cond[-1]
             if not self._is_conflicting(prev, card):
-                # Same principle; merge metadata cleanly
+                # Same principle; merge latest corrective steps, source hint, ROI & precursor image cleanly
                 prev.updated_at = utc_now_iso()
+                prev.intent_scope.sub_phase = target_phase
+                if card.source_hint:
+                    prev.source_hint = card.source_hint
+                if card.action_principle.corrective_steps:
+                    prev.action_principle.corrective_steps = list(card.action_principle.corrective_steps)
+                prev.watchpoint_roi = card.watchpoint_roi
                 if card.visual_precursor.pair_image_path:
                     prev.visual_precursor.pair_image_path = card.visual_precursor.pair_image_path
                 self._upsert_card_record(prev, image_vec=image_vec, text_vec=text_vec)
@@ -461,6 +469,128 @@ class ExperienceStore:
 
     def get_embeddings_maps(self) -> Tuple[Dict[str, np.ndarray], Dict[str, np.ndarray]]:
         return self._load_embeddings()
+
+    def delete_card(self, card_id: str) -> Dict[str, Any]:
+        """Delete a single ExperienceCard across SQLite, JSON, embeddings.npz, DAG edges, and unreferenced vault PNG."""
+        safe_id = Path(str(card_id or "")).name
+        if not safe_id or safe_id != str(card_id):
+            return {"deleted": False, "card_id": str(card_id), "reason": "Invalid card_id"}
+
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT card_id, task_name, precursor_pair_path, card_json_path FROM cards WHERE card_id = ?",
+                (safe_id,),
+            ).fetchone()
+            if row is None:
+                return {"deleted": False, "card_id": safe_id, "reason": "Card not found"}
+
+            task_name = str(row["task_name"])
+            pair_path = str(row["precursor_pair_path"] or "")
+            child_rows = conn.execute("SELECT card_id FROM cards WHERE parent_id = ?", (safe_id,)).fetchall()
+            child_ids = [str(r["card_id"]) for r in child_rows]
+
+            conn.execute("UPDATE cards SET parent_id = NULL WHERE parent_id = ?", (safe_id,))
+            conn.execute("DELETE FROM dag_edges WHERE parent_id = ? OR child_id = ?", (safe_id, safe_id))
+            conn.execute("DELETE FROM cards WHERE card_id = ?", (safe_id,))
+
+            remaining_pair_refs = 0
+            if pair_path:
+                remaining_pair_refs = int(
+                    conn.execute(
+                        "SELECT COUNT(*) FROM cards WHERE precursor_pair_path = ?",
+                        (pair_path,),
+                    ).fetchone()[0]
+                )
+
+        # Keep child JSON files consistent when parent is removed
+        for cid in child_ids:
+            child_card = self.get_card(cid)
+            if child_card is not None and child_card.parent_id == safe_id:
+                child_card.parent_id = None
+                self._write_card_json(child_card)
+
+        # Remove card JSON file
+        json_file = self.cards_dir / f"{safe_id}.json"
+        if json_file.exists():
+            try:
+                json_file.unlink()
+            except OSError:
+                pass
+
+        # Remove from dual-key embeddings
+        img_map, txt_map = self._load_embeddings()
+        changed_emb = False
+        if safe_id in img_map:
+            del img_map[safe_id]
+            changed_emb = True
+        if safe_id in txt_map:
+            del txt_map[safe_id]
+            changed_emb = True
+        if changed_emb:
+            self._save_embeddings(img_map, txt_map)
+
+        # Remove precursor PNG only when no other card references it
+        removed_img = False
+        if pair_path and remaining_pair_refs == 0:
+            vault_target = self.vault_dir / Path(pair_path).name
+            if vault_target.exists() and vault_target.is_file():
+                try:
+                    vault_target.unlink()
+                    removed_img = True
+                except OSError:
+                    pass
+
+        return {
+            "deleted": True,
+            "card_id": safe_id,
+            "task_name": task_name,
+            "removed_precursor_image": removed_img,
+        }
+
+    def clear_cards(
+        self,
+        task_name: Optional[str] = None,
+        clear_interventions: bool = False,
+    ) -> Dict[str, Any]:
+        """Delete all ExperienceCards (optionally scoped to a single task_name) cleanly."""
+        with self._connect() as conn:
+            if task_name:
+                rows = conn.execute("SELECT card_id FROM cards WHERE task_name = ?", (task_name,)).fetchall()
+            else:
+                rows = conn.execute("SELECT card_id FROM cards").fetchall()
+        card_ids = [str(r["card_id"]) for r in rows]
+
+        deleted_ids: List[str] = []
+        for cid in card_ids:
+            res = self.delete_card(cid)
+            if res.get("deleted"):
+                deleted_ids.append(cid)
+
+        # Clean up any orphaned vault PNGs when clearing everything
+        if task_name is None:
+            with self._connect() as conn:
+                ref_rows = conn.execute("SELECT precursor_pair_path FROM cards WHERE precursor_pair_path IS NOT NULL").fetchall()
+            referenced = {Path(str(r["precursor_pair_path"])).name for r in ref_rows if r["precursor_pair_path"]}
+            for png in self.vault_dir.glob("*.png"):
+                if png.name not in referenced:
+                    try:
+                        png.unlink()
+                    except OSError:
+                        pass
+
+        if clear_interventions:
+            with self._connect() as conn:
+                if task_name:
+                    conn.execute("DELETE FROM intervention_logs WHERE task_name = ?", (task_name,))
+                else:
+                    conn.execute("DELETE FROM intervention_logs")
+
+        return {
+            "deleted_count": len(deleted_ids),
+            "deleted_card_ids": deleted_ids,
+            "task_name": task_name or "all",
+            "cleared_interventions": bool(clear_interventions),
+        }
 
     def get_dag_snapshot(self) -> Dict[str, Any]:
         cards = self.list_cards(include_inactive=True)
